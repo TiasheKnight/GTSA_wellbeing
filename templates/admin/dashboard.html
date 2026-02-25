@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Tree Hole</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        // Define language toggle function early so inline onclick handlers can access it
+        function switchAdminLang(lang) {
+            const enElements = document.querySelectorAll('.lang-en');
+            const zhElements = document.querySelectorAll('.lang-zh');
+            const langBtns = document.querySelectorAll('.lang-btn');
+
+            if (lang === 'en') {
+                enElements.forEach(el => {
+                    el.style.display = el.tagName === 'SPAN' ? 'inline' : 'block';
+                });
+                zhElements.forEach(el => el.style.display = 'none');
+                langBtns.forEach((btn, idx) => {
+                    if (idx === 0) btn.classList.add('active');
+                    else btn.classList.remove('active');
+                });
+            } else {
+                enElements.forEach(el => el.style.display = 'none');
+                zhElements.forEach(el => {
+                    el.style.display = el.tagName === 'SPAN' ? 'inline' : 'block';
+                });
+                langBtns.forEach((btn, idx) => {
+                    if (idx === 1) btn.classList.add('active');
+                    else btn.classList.remove('active');
+                });
+            }
+            localStorage.setItem('adminLang', lang);
+        }
+
+        // Admin modal functions
+        function showAdminModal(title, message) {
+            const titleEl = document.getElementById('adminMessageModalLabel');
+            const bodyEl = document.getElementById('adminMessageModalBody');
+            titleEl.textContent = title || '';
+            bodyEl.textContent = message || '';
+            const modal = new bootstrap.Modal(document.getElementById('adminMessageModal'));
+            modal.show();
+        }
+
+        // Preview audio
+        function previewAudio(url) {
+            const modal = document.getElementById('audioModal');
+            const player = document.getElementById('previewPlayer');
+            player.src = url;
+            modal.style.display = 'flex';
+            player.play();
+        }
+
+        function closeAudioModal() {
+            const modal = document.getElementById('audioModal');
+            const player = document.getElementById('previewPlayer');
+            player.pause();
+            modal.style.display = 'none';
+        }
+
+        // Publish story
+        function publishStory(id) {
+            if (!confirm('Publish this story?')) return;
+            fetch(`/admin/story/${id}/publish`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to publish story');
+                    window.location.reload();
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to publish story.');
+                });
+        }
+
+        // Unpublish story
+        function unpublishStory(id) {
+            if (!confirm('Unpublish this story?')) return;
+            fetch(`/admin/story/${id}/unpublish`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to unpublish story');
+                    window.location.reload();
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to unpublish story.');
+                });
+        }
+
+        // Remove story
+        function removeStory(id) {
+            if (!confirm('Remove this story? This action can be undone by republishing.')) return;
+            fetch(`/admin/story/${id}/remove`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to remove story');
+                    window.location.reload();
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to remove story.');
+                });
+        }
+
+        // Reprocess story
+        function reprocessStory(id) {
+            if (!confirm('Reprocess AI analysis for this story? This will overwrite existing summaries, keywords, and titles.')) return;
+            fetch(`/admin/story/${id}/reprocess`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to reprocess story');
+                    showAdminModal('Success', 'Story reprocessing started in background. Refresh page to see updates.');
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to reprocess story.');
+                });
+        }
+    </script>
+</head>
+<body class="admin-page">
+    <!-- Admin Header -->
+    <header class="admin-header">
+        <div class="admin-header-inner">
+            <h1 class="admin-title">
+                <i class="bi bi-tree"></i>
+                <span class="lang-en">Tree Hole Admin</span>
+                <span class="lang-zh" style="display: none;">樹洞 管理員</span>
+            </h1>
+            <nav class="admin-nav">
+                <div class="lang-switcher">
+                    <button class="lang-btn active" onclick="switchAdminLang('en')">EN</button>
+                    <button class="lang-btn" onclick="switchAdminLang('zh')">繁中</button>
+                </div>
+                <a href="{{ url_for('index') }}" target="_blank">
+                    <i class="bi bi-box-arrow-up-right"></i> 
+                    <span class="lang-en">View Site</span>
+                    <span class="lang-zh" style="display: none;">查看網站</span>
+                </a>
+                <a href="{{ url_for('admin_logout') }}">
+                    <i class="bi bi-box-arrow-right"></i> 
+                    <span class="lang-en">Logout</span>
+                    <span class="lang-zh" style="display: none;">登出</span>
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Admin Content -->
+    <div class="admin-content">
+        <!-- Stats -->
+        <div class="admin-stats">
+            <div class="stat-card">
+                <div class="stat-number">{{ status_counts.get('PUBLISHED', 0) }}</div>
+                <div class="stat-label">
+                    <span class="lang-en">Published</span>
+                    <span class="lang-zh" style="display: none;">已發布</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ status_counts.get('PROCESSING', 0) }}</div>
+                <div class="stat-label">
+                    <span class="lang-en">Processing</span>
+                    <span class="lang-zh" style="display: none;">處理中</span>
+                </div>
+            </div>
+            <!-- <div class="stat-card">
+                <div class="stat-number">{{ status_counts.get('UPLOADED', 0) }}</div>
+                <div class="stat-label">
+                    <span class="lang-en">Uploaded</span>
+                    <span class="lang-zh" style="display: none;">已上傳</span>
+                </div>
+            </div> -->
+            <div class="stat-card">
+                <div class="stat-number">{{ status_counts.get('FAILED', 0) }}</div>
+                <div class="stat-label">
+                    <span class="lang-en">Failed</span>
+                    <span class="lang-zh" style="display: none;">失敗</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ status_counts.get('REMOVED', 0) }}</div>
+                <div class="stat-label">
+                    <span class="lang-en">Removed</span>
+                    <span class="lang-zh" style="display: none;">已移除</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div style="margin-bottom: var(--space-lg); display: flex; gap: var(--space-sm); flex-wrap: wrap;">
+            <a href="{{ url_for('admin_dashboard') }}"
+               class="btn {% if not status_filter %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">All</span>
+                <span class="lang-zh" style="display: none;">全部</span>
+            </a>
+            <a href="{{ url_for('admin_dashboard', status='PUBLISHED') }}"
+               class="btn {% if status_filter == 'PUBLISHED' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">Published</span>
+                <span class="lang-zh" style="display: none;">已發布</span>
+            </a>
+            <a href="{{ url_for('admin_dashboard', status='PROCESSING') }}"
+               class="btn {% if status_filter == 'PROCESSING' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">Processing</span>
+                <span class="lang-zh" style="display: none;">處理中</span>
+            </a>
+            <!-- <a href="{{ url_for('admin_dashboard', status='UPLOADED') }}"
+               class="btn {% if status_filter == 'UPLOADED' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">Uploaded</span>
+                <span class="lang-zh" style="display: none;">已上傳</span>
+            </a> -->
+            <a href="{{ url_for('admin_dashboard', status='FAILED') }}"
+               class="btn {% if status_filter == 'FAILED' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">Failed</span>
+                <span class="lang-zh" style="display: none;">失敗</span>
+            </a>
+            <a href="{{ url_for('admin_dashboard', status='REMOVED') }}"
+               class="btn {% if status_filter == 'REMOVED' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">Removed</span>
+                <span class="lang-zh" style="display: none;">已移除</span>
+            </a>
+        </div>
+
+        <!-- Stories Table -->
+        <div class="admin-table-container">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>
+                            <span class="lang-en">Status</span>
+                            <span class="lang-zh" style="display: none;">狀態</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Title</span>
+                            <span class="lang-zh" style="display: none;">標題</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Emotion</span>
+                            <span class="lang-zh" style="display: none;">情緒</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Language</span>
+                            <span class="lang-zh" style="display: none;">語言</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Duration</span>
+                            <span class="lang-zh" style="display: none;">時長</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Created</span>
+                            <span class="lang-zh" style="display: none;">建立日期</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Actions</span>
+                            <span class="lang-zh" style="display: none;">操作</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for story in stories %}
+                    <tr>
+                        <td>
+                            <span class="status-badge status-{{ story.status }}">
+                                {{ story.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <strong>{{ story.title or 'Untitled' }}</strong>
+                            {% if story.summary_en %}
+                            <br><small style="color: var(--warm-gray);">{{ story.summary_en[:60] }}...</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if story.emotion %}
+                            <span class="card-emotion emotion-{{ story.emotion }}" style="font-size: 0.7rem;">
+                                {{ emotions[story.emotion]['en'] if story.emotion in emotions else story.emotion }}
+                            </span>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td>{{ story.recording_language or '-' }}</td>
+                        <td>
+                            {% if story.duration %}
+                            {{ '%d:%02d' % (story.duration // 60, story.duration % 60) }}
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td style="white-space: nowrap;">
+                            {{ story.created_at[:16] if story.created_at else '-' }}
+                        </td>
+                        <td>
+                            <div class="admin-actions">
+                                <!-- Preview Audio -->
+                                {% if story.audio_url %}
+                                <button class="admin-btn" onclick="previewAudio('{{ story.audio_url }}')" title="Preview">
+                                    <i class="bi bi-play-fill"></i>
+                                </button>
+                                {% endif %}
+
+                                <!-- Reprocess -->
+                                {% if story.audio_url or story.transcript_original %}
+                                <button class="admin-btn" onclick="reprocessStory('{{ story.id }}')" title="Reprocess AI Analysis">
+                                    <i class="bi bi-arrow-clockwise"></i>
+                                </button>
+                                {% endif %}
+
+                                <!-- Edit -->
+                                <a href="{{ url_for('admin_story_edit', story_id=story.id) }}" class="admin-btn" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+
+                                <!-- Publish/Unpublish -->
+                                {% if story.status != 'PUBLISHED' %}
+                                <button class="admin-btn" onclick="publishStory('{{ story.id }}')" title="Publish">
+                                    <i class="bi bi-check-circle"></i>
+                                </button>
+                                {% else %}
+                                <button class="admin-btn" onclick="unpublishStory('{{ story.id }}')" title="Unpublish">
+                                    <i class="bi bi-eye-slash"></i>
+                                </button>
+                                {% endif %}
+
+                                <!-- Remove -->
+                                {% if story.status != 'REMOVED' %}
+                                <button class="admin-btn danger" onclick="removeStory('{{ story.id }}')" title="Remove">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: var(--space-2xl); color: var(--warm-gray);">
+                            No stories found
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Generic message modal for admin actions -->
+    <div class="modal fade" id="adminMessageModal" tabindex="-1" aria-labelledby="adminMessageModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="adminMessageModalLabel"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="adminMessageModalBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Audio Preview Modal -->
+    <div id="audioModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+         z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: white; padding: var(--space-xl); border-radius: var(--radius-lg); max-width: 400px; width: 90%;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-lg);">
+                <h3 style="margin: 0;">Audio Preview</h3>
+                <button onclick="closeAudioModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>
+            <audio id="previewPlayer" controls style="width: 100%;"></audio>
+        </div>
+    </div>
+
+    <script>
+        function showAdminModal(title, message) {
+            const titleEl = document.getElementById('adminMessageModalLabel');
+            const bodyEl = document.getElementById('adminMessageModalBody');
+            titleEl.textContent = title || '';
+            bodyEl.textContent = message || '';
+            const modal = new bootstrap.Modal(document.getElementById('adminMessageModal'));
+            modal.show();
+        }
+        // Preview audio
+        function previewAudio(url) {
+            const modal = document.getElementById('audioModal');
+            const player = document.getElementById('previewPlayer');
+            player.src = url;
+            modal.style.display = 'flex';
+            player.play();
+        }
+
+        function closeAudioModal() {
+            const modal = document.getElementById('audioModal');
+            const player = document.getElementById('previewPlayer');
+            player.pause();
+            modal.style.display = 'none';
+        }
+
+        // Publish story
+        function publishStory(id) {
+            if (!confirm('Publish this story?')) return;
+            fetch(`/admin/story/${id}/publish`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to publish story');
+                    window.location.reload();
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to publish story.');
+                });
+        }
+
+        // Unpublish story
+        function unpublishStory(id) {
+            if (!confirm('Unpublish this story?')) return;
+            fetch(`/admin/story/${id}/unpublish`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to unpublish story');
+                    window.location.reload();
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to unpublish story.');
+                });
+        }
+
+        // Remove story
+        function removeStory(id) {
+            if (!confirm('Remove this story? This action can be undone by republishing.')) return;
+            fetch(`/admin/story/${id}/remove`, { method: 'POST' })
+                .then((res) => {
+                    if (!res.ok) throw new Error('Failed to remove story');
+                    window.location.reload();
+                })
+                .catch((err) => {
+                    showAdminModal('Error', err.message || 'Failed to remove story.');
+                });
+        }
+
+        // Language toggle - function already defined in head
+        // Initialize language preference on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedLang = localStorage.getItem('adminLang') || 'en';
+            switchAdminLang(savedLang);
+        });

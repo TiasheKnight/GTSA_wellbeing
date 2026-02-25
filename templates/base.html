@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}" class="lang-{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>{% block title %}樹洞 Tree Hole{% endblock %}</title>
+    <meta name="description" content="{% block description %}A bilingual wellbeing storytelling platform for anonymous audio stories{% endblock %}">
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    {% block head %}{% endblock %}
+</head>
+<body class="{% if lang == 'en' %}lang-en{% endif %}">
+    <div class="bg-pattern"></div>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="header-inner">
+            <!-- <div class="row" style="display: flex; align-items: center; width: 200px;"> -->
+                <div class="col-sm">
+                    <a href="{{ url_for('index', lang=lang) }}" class="logo">
+                        <img src="{{ url_for('static', filename='img/GTSA_Logo.svg') }}" alt="GTSA_Logo" style="width:120px;height:50px;">
+                    </a>
+                </div>
+                <div class="col-sm">
+                    <a href="{{ url_for('index', lang=lang) }}" class="logo">
+                        <span class="logo-zh">樹洞</span>
+                        <span class="logo-en">Tree Hole</span>
+                    </a>
+                </div>
+            <!-- </div> -->
+            
+
+            <div class="lang-switcher">
+                <button class="lang-btn {% if lang == 'zh' %}active{% endif %}" onclick="switchLang('zh')">繁中</button>
+                <button class="lang-btn {% if lang == 'en' %}active{% endif %}" onclick="switchLang('en')">EN</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-links">
+            <a href="{{ url_for('index', lang=lang) }}">
+                {{ '首頁' if lang == 'zh' else 'Home' }}
+            </a>
+            <a href="{{ url_for('record', lang=lang) }}">
+                {{ '分享故事' if lang == 'zh' else 'Share Story' }}
+            </a>
+        </div>
+        <p>{{ '樹洞 Tree Hole &copy; 2026 | 匿名療癒故事平台' if lang == 'zh' else 'Tree Hole &copy; 2026 | Anonymous Wellbeing Storytelling' }}</p>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Global helper scripts -->
+    <script>
+        // Language switching
+        function switchLang(newLang) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('lang', newLang);
+            window.location.href = url.toString();
+        }
+
+        // Store language preference
+        const currentLang = '{{ lang }}';
+        localStorage.setItem('treeholeLang', currentLang);
+
+        // Bootstrap message modal helper
+        function showMessageModal(title, message) {
+            let modalEl = document.getElementById('messageModal');
+            if (!modalEl) {
+                // Create modal lazily if not present
+                modalEl = document.createElement('div');
+                modalEl.id = 'messageModal';
+                modalEl.className = 'modal fade';
+                modalEl.tabIndex = -1;
+                modalEl.innerHTML = `
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="messageModalLabel"></h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body" id="messageModalBody"></div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+                            </div>
+                        </div>
+                    </div>`;
+                document.body.appendChild(modalEl);
+            }
+
+            document.getElementById('messageModalLabel').textContent = title || '';
+            document.getElementById('messageModalBody').textContent = message || '';
+
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

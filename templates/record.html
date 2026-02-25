@@ -1,0 +1,446 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '分享故事 | 樹洞' if lang == 'zh' else 'Share Your Story | Tree Hole' }}{% endblock %}
+
+{% block content %}
+<div class="record-page">
+    <!-- Step 1: Consent -->
+    <section class="consent-section" id="consentSection">
+        <div class="consent-header">
+            <h1 class="consent-title">
+                {{ '在開始之前' if lang == 'zh' else 'Before You Begin' }}
+            </h1>
+            <p class="consent-subtitle">
+                {{ '請閱讀並同意以下事項，確保你的故事能安全地被分享。' if lang == 'zh' else 'Please read and agree to the following to ensure your story can be safely shared.' }}
+            </p>
+        </div>
+
+        <div class="consent-items">
+            <div class="consent-item" onclick="toggleConsent(this)">
+                <input type="checkbox" id="consentAgree" required>
+                <label for="consentAgree">
+                    {% if lang == 'zh' %}
+                    我已閱讀並同意：錄製並上傳我的音訊內容；讓 AI 處理我的音訊，包括轉錄、翻譯、摘要和情感標籤；在活動期間公開分享我的故事；我確認我的錄音不包含可辨識的個人資訊；我理解平台可能會移除不適當的內容；我同意我的資料最多保存一年。
+                    {% else %}
+                    I have read and agree to: record and upload my audio content; allow AI processing of my audio, including transcription, translation, summary, and emotion tagging; public sharing of my story during the event; my recording contains no identifiable personal data; the platform may remove inappropriate content; my data may be stored for up to 1 year.
+                    {% endif %}
+                </label>
+            </div>
+        </div>
+
+        <p class="consent-error" id="consentError" style="display: none;">
+            {{ '請同意以繼續' if lang == 'zh' else 'Please agree to continue' }}
+        </p>
+
+        <div style="text-align: center;">
+            <button class="btn btn-primary" onclick="proceedToRecording()">
+                {{ '我同意，開始錄音' if lang == 'zh' else 'I Agree, Start Recording' }}
+            </button>
+        </div>
+    </section>
+
+    <!-- Step 2: Recording / Writing -->
+    <section class="recording-section" id="recordingSection">
+        <div class="recorder-container">
+            <div class="language-select">
+                <label>{{ '語言' if lang == 'zh' else 'Language' }}</label>
+                <select id="recordingLanguage">
+                    <option value="zh" {% if lang == 'zh' %}selected{% endif %}>繁體中文</option>
+                    <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
+                </select>
+            </div>
+
+            <!-- Input mode toggle -->
+            <div class="input-mode-toggle mb-3">
+                <button type="button" class="btn btn-outline-primary me-2 active" id="audioModeBtn" onclick="setInputMode('audio')">
+                    <i class="bi bi-mic-fill"></i>
+                    {{ '錄音故事' if lang == 'zh' else 'Audio Story' }}
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="textModeBtn" onclick="setInputMode('text')">
+                    <i class="bi bi-pencil-square"></i>
+                    {{ '文字故事' if lang == 'zh' else 'Written Story' }}
+                </button>
+            </div>
+
+            <!-- Audio mode -->
+            <div id="audioModeContainer">
+                <div class="recorder-visual" id="recorderVisual" onclick="toggleRecording()">
+                    <span class="recorder-icon" id="recorderIcon">
+                        <i class="bi bi-mic-fill"></i>
+                    </span>
+                </div>
+
+                <div class="recorder-time" id="recorderTime">0:00</div>
+
+                <p class="recorder-status" id="recorderStatus">
+                    {{ '點擊開始錄音（最長5分鐘）' if lang == 'zh' else 'Tap to start recording (max 5 minutes)' }}
+                </p>
+
+                <div class="recorder-actions" id="recorderActions" style="display: none;">
+                    <button class="btn btn-secondary" onclick="discardRecording()">
+                        <i class="bi bi-trash"></i>
+                        {{ '丟棄' if lang == 'zh' else 'Discard' }}
+                    </button>
+                    <button class="btn btn-coral" onclick="submitRecording()">
+                        <i class="bi bi-cloud-upload"></i>
+                        {{ '提交故事' if lang == 'zh' else 'Submit Story' }}
+                    </button>
+                </div>
+
+                <!-- Upload Alternative -->
+                <div class="upload-section" id="uploadSection" style="display: none;">
+                    <p class="upload-label">
+                        {{ '或者上傳現有的音訊檔案' if lang == 'zh' else 'Or upload an existing audio file' }}
+                    </p>
+                    <input type="file" id="audioUpload" class="upload-input"
+                           accept=".mp3,.wav,.webm,.ogg,.m4a" onchange="handleFileUpload(event)">
+                    <label for="audioUpload" class="upload-btn">
+                        <i class="bi bi-upload"></i>
+                        {{ '選擇檔案' if lang == 'zh' else 'Choose File' }}
+                    </label>
+                    <p id="uploadFileName" style="margin-top: var(--space-sm); font-size: 0.85rem; color: var(--warm-gray);"></p>
+                </div>
+            </div>
+
+            <!-- Text mode -->
+            <div id="textModeContainer" style="display: none; margin-top: var(--space-md);">
+                <label for="storyText" class="form-label">
+                    {{ '寫下你的故事（建議 200-800 字）' if lang == 'zh' else 'Write your story (suggested 200–800 words)' }}
+                </label>
+                <textarea id="storyText" class="form-control" rows="8"
+                          placeholder="{{ '在這裡輸入你的故事...' if lang == 'zh' else 'Type your story here...' }}"></textarea>
+                <div class="mt-3 d-flex justify-content-end">
+                    <button class="btn btn-coral" onclick="submitRecording()">
+                        <i class="bi bi-cloud-upload"></i>
+                        {{ '提交故事' if lang == 'zh' else 'Submit Story' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Processing Overlay -->
+    <div class="processing-overlay" id="processingOverlay">
+        <div class="processing-animation">
+            <div class="processing-circle"></div>
+        </div>
+        <p class="processing-text">
+            {{ '正在處理你的故事...' if lang == 'zh' else 'Processing your story...' }}
+        </p>
+        <p class="processing-subtext">
+            {{ 'AI 正在轉錄、翻譯和分析你的故事' if lang == 'zh' else 'AI is transcribing, translating, and analyzing your story' }}
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordingBlob = null;
+    let recordingStartTime = null;
+    let timerInterval = null;
+    let uploadedFile = null;
+    let recordingDuration = 0; // Track actual recording duration
+    let inputMode = 'audio'; // 'audio' or 'text'
+    const MAX_DURATION = 300; // 5 minutes
+
+    const recorderVisual = document.getElementById('recorderVisual');
+    const recorderIcon = document.getElementById('recorderIcon');
+    const recorderTime = document.getElementById('recorderTime');
+    const recorderStatus = document.getElementById('recorderStatus');
+    const recorderActions = document.getElementById('recorderActions');
+    const uploadSection = document.getElementById('uploadSection');
+    const audioModeContainer = document.getElementById('audioModeContainer');
+    const textModeContainer = document.getElementById('textModeContainer');
+    const audioModeBtn = document.getElementById('audioModeBtn');
+    const textModeBtn = document.getElementById('textModeBtn');
+
+    // Toggle consent checkbox
+    function toggleConsent(item) {
+        const checkbox = item.querySelector('input[type="checkbox"]');
+        checkbox.checked = !checkbox.checked;
+    }
+
+    // Proceed to recording
+    function proceedToRecording() {
+        const checkbox = document.getElementById('consentAgree');
+        if (!checkbox.checked) {
+            document.getElementById('consentError').style.display = 'block';
+            return;
+        }
+
+        document.getElementById('consentSection').style.display = 'none';
+        document.getElementById('recordingSection').classList.add('active');
+    }
+
+    // Switch between audio and text input modes
+    function setInputMode(mode) {
+        inputMode = mode;
+        if (mode === 'audio') {
+            audioModeContainer.style.display = 'block';
+            textModeContainer.style.display = 'none';
+            audioModeBtn.classList.add('active');
+            textModeBtn.classList.remove('active');
+        } else {
+            // Ensure any ongoing recording is stopped
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                stopRecording();
+            }
+            audioModeContainer.style.display = 'none';
+            textModeContainer.style.display = 'block';
+            audioModeBtn.classList.remove('active');
+            textModeBtn.classList.add('active');
+        }
+    }
+
+    // Toggle recording
+    async function toggleRecording() {
+        if (recordingBlob) {
+            // If we already have a recording, do nothing
+            return;
+        }
+
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            stopRecording();
+        } else {
+            await startRecording();
+        }
+    }
+
+    // Start recording
+    async function startRecording() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            audioChunks = [];
+
+            mediaRecorder.ondataavailable = (e) => {
+                audioChunks.push(e.data);
+            };
+
+            mediaRecorder.onstop = () => {
+                recordingBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                showRecordingComplete();
+            };
+
+            mediaRecorder.start();
+            recordingStartTime = Date.now();
+
+            // Update UI
+            recorderVisual.classList.add('recording');
+            recorderIcon.innerHTML = '<i class="bi bi-stop-fill"></i>';
+            recorderStatus.textContent = '{{ "正在錄音..." if lang == "zh" else "Recording..." }}';
+            uploadSection.style.display = 'none';
+
+            // Start timer
+            timerInterval = setInterval(updateTimer, 1000);
+
+        } catch (err) {
+            recorderStatus.textContent = '{{ "無法存取麥克風" if lang == "zh" else "Cannot access microphone" }}';
+            if (typeof showMessageModal === 'function') {
+                showMessageModal(
+                    '{{ "麥克風錯誤" if lang == "zh" else "Microphone Error" }}',
+                    '{{ "無法存取麥克風，請確認瀏覽器權限設定。" if lang == "zh" else "Cannot access microphone, please check your browser permissions." }}'
+                );
+            }
+        }
+    }
+
+    // Stop recording
+    function stopRecording() {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+            mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            clearInterval(timerInterval);
+        }
+    }
+
+    // Update timer
+    function updateTimer() {
+        const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+        const mins = Math.floor(elapsed / 60);
+        const secs = elapsed % 60;
+        recorderTime.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+        // Auto-stop at max duration
+        if (elapsed >= MAX_DURATION) {
+            stopRecording();
+        }
+    }
+
+    // Show recording complete
+    function showRecordingComplete() {
+        // Capture actual duration
+        recordingDuration = Math.floor((Date.now() - recordingStartTime) / 1000);
+        recorderVisual.classList.remove('recording');
+        recorderIcon.innerHTML = '<i class="bi bi-check-lg"></i>';
+        recorderStatus.textContent = '{{ "錄音完成！" if lang == "zh" else "Recording complete!" }}';
+        recorderActions.style.display = 'flex';
+    }
+
+    // Discard recording
+    function discardRecording() {
+        recordingBlob = null;
+        uploadedFile = null;
+        audioChunks = [];
+        recordingDuration = 0;
+        recorderTime.textContent = '0:00';
+        recorderIcon.innerHTML = '<i class="bi bi-mic-fill"></i>';
+        recorderStatus.textContent = '{{ "點擊開始錄音（最長5分鐘）" if lang == "zh" else "Tap to start recording (max 5 minutes)" }}';
+        recorderActions.style.display = 'none';
+        uploadSection.style.display = 'block';
+        document.getElementById('uploadFileName').textContent = '';
+    }
+
+    // Handle file upload
+    function handleFileUpload(event) {
+        const file = event.target.files[0];
+        if (file) {
+            // Check file size (50MB max)
+            if (file.size > 50 * 1024 * 1024) {
+                alert('{{ "檔案太大，最大50MB" if lang == "zh" else "File too large, max 50MB" }}');
+                return;
+            }
+
+            uploadedFile = file;
+            document.getElementById('uploadFileName').textContent = file.name;
+            recorderIcon.innerHTML = '<i class="bi bi-file-music"></i>';
+            recorderStatus.textContent = '{{ "已選擇檔案" if lang == "zh" else "File selected" }}';
+            recorderActions.style.display = 'flex';
+        }
+    }
+
+    // Submit recording or written story
+    async function submitRecording() {
+        // Text mode: submit written story
+        if (inputMode === 'text') {
+            const storyText = (document.getElementById('storyText').value || '').trim();
+            if (!storyText) {
+                if (typeof showMessageModal === 'function') {
+                    showMessageModal(
+                        '{{ "內容為空" if lang == "zh" else "Empty Content" }}',
+                        '{{ "請先寫下你的故事再提交。" if lang == "zh" else "Please write your story before submitting." }}'
+                    );
+                }
+                return;
+            }
+
+            document.getElementById('processingOverlay').classList.add('active');
+
+            try {
+                const response = await fetch('/submit_text', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        text: storyText,
+                        language: document.getElementById('recordingLanguage').value,
+                        consent: true
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    const errorMsg = errorData.error || `Server error: ${response.status}`;
+                    if (typeof showMessageModal === 'function') {
+                        showMessageModal(
+                            '{{ "提交失敗" if lang == "zh" else "Submission Failed" }}',
+                            errorMsg
+                        );
+                    }
+                    document.getElementById('processingOverlay').classList.remove('active');
+                    return;
+                }
+
+                const data = await response.json();
+                if (data.success) {
+                    window.location.href = '/?lang={{ lang }}';
+                } else {
+                    if (typeof showMessageModal === 'function') {
+                        showMessageModal(
+                            '{{ "提交失敗" if lang == "zh" else "Submission Failed" }}',
+                            data.error || '{{ "提交失敗，請稍後再試。" if lang == "zh" else "Submission failed, please try again later." }}'
+                        );
+                    }
+                    document.getElementById('processingOverlay').classList.remove('active');
+                }
+            } catch (err) {
+                if (typeof showMessageModal === 'function') {
+                    showMessageModal(
+                        '{{ "上傳失敗" if lang == "zh" else "Upload Failed" }}',
+                        '{{ "上傳失敗，請重試。" if lang == "zh" else "Upload failed, please try again." }}'
+                    );
+                }
+                document.getElementById('processingOverlay').classList.remove('active');
+            }
+
+            return;
+        }
+
+        // Audio mode: submit recording / uploaded file
+        const fileToUpload = recordingBlob || uploadedFile;
+        if (!fileToUpload) return;
+
+        // Show processing overlay
+        document.getElementById('processingOverlay').classList.add('active');
+
+        const formData = new FormData();
+        formData.append('audio', fileToUpload, fileToUpload.name || 'recording.webm');
+        formData.append('language', document.getElementById('recordingLanguage').value);
+        formData.append('consent', 'true');
+        // Always send client-side duration for WebM files
+        formData.append('duration', recordingDuration.toString());
+
+        try {
+            const response = await fetch('/submit', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json'
+                }
+            });
+
+            // Handle error responses
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                const errorMsg = errorData.error || `Server error: ${response.status}`;
+                if (typeof showMessageModal === 'function') {
+                    showMessageModal(
+                        '{{ "提交失敗" if lang == "zh" else "Submission Failed" }}',
+                        errorMsg
+                    );
+                }
+                document.getElementById('processingOverlay').classList.remove('active');
+                return;
+            }
+
+            const data = await response.json();
+
+            if (data.success) {
+                // Redirect to homepage
+                window.location.href = '/?lang={{ lang }}';
+            } else {
+                if (typeof showMessageModal === 'function') {
+                    showMessageModal(
+                        '{{ "提交失敗" if lang == "zh" else "Submission Failed" }}',
+                        data.error || '{{ "提交失敗" if lang == "zh" else "Submission failed" }}'
+                    );
+                }
+                document.getElementById('processingOverlay').classList.remove('active');
+            }
+        } catch (err) {
+            if (typeof showMessageModal === 'function') {
+                showMessageModal(
+                    '{{ "上傳失敗" if lang == "zh" else "Upload Failed" }}',
+                    '{{ "上傳失敗，請重試" if lang == "zh" else "Upload failed, please try again" }}'
+                );
+            }
+            document.getElementById('processingOverlay').classList.remove('active');
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login | Tree Hole</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        // Define language toggle function early so inline onclick handlers can access it
+        function switchAdminLang(lang) {
+            const enElements = document.querySelectorAll('.lang-en');
+            const zhElements = document.querySelectorAll('.lang-zh');
+            const langBtns = document.querySelectorAll('.lang-btn');
+
+            if (lang === 'en') {
+                enElements.forEach(el => {
+                    el.style.display = el.tagName === 'SPAN' || el.className.includes('lang-en') ? 'inline' : 'block';
+                });
+                zhElements.forEach(el => el.style.display = 'none');
+                langBtns.forEach((btn, idx) => {
+                    if (idx === 0) btn.classList.add('active');
+                    else btn.classList.remove('active');
+                });
+                const pwd = document.querySelector('input[name="password"]');
+                if (pwd) pwd.placeholder = 'Enter password';
+            } else {
+                enElements.forEach(el => el.style.display = 'none');
+                zhElements.forEach(el => {
+                    el.style.display = el.tagName === 'SPAN' || el.className.includes('lang-zh') ? 'inline' : 'block';
+                });
+                langBtns.forEach((btn, idx) => {
+                    if (idx === 1) btn.classList.add('active');
+                    else btn.classList.remove('active');
+                });
+                const pwd = document.querySelector('input[name="password"]');
+                if (pwd) pwd.placeholder = '輸入密碼';
+            }
+            localStorage.setItem('adminLang', lang);
+        }
+    </script>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+
+    <!-- Language Toggle -->
+    <div class="lang-switcher" style="position: fixed; top: var(--space-lg); right: var(--space-lg); z-index: 1000;">
+        <button class="lang-btn active" onclick="switchAdminLang('en')">EN</button>
+        <button class="lang-btn" onclick="switchAdminLang('zh')">繁中</button>
+    </div>
+
+    <div class="admin-login">
+        <form class="login-form" method="POST">
+            <div style="text-align: center; margin-bottom: var(--space-lg);">
+                <span style="font-size: 2rem;">樹洞</span>
+                <p style="color: var(--warm-gray); font-size: 0.9rem; margin-top: var(--space-sm);">
+                    <span class="lang-en">Admin Panel</span>
+                    <span class="lang-zh" style="display: none;">管理員面板</span>
+                </p>
+            </div>
+
+            <h2 class="login-title">
+                <span class="lang-en">Sign In</span>
+                <span class="lang-zh" style="display: none;">登入</span>
+            </h2>
+
+            {% if error %}
+            <p class="form-error">{{ error }}</p>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="email">
+                    <span class="lang-en">Email</span>
+                    <span class="lang-zh" style="display: none;">電郵</span>
+                </label>
+                <input type="email" id="email" name="email" required placeholder="admin@treehole.app">
+            </div>
+
+            <div class="form-group">
+                <label for="password">
+                    <span class="lang-en">Password</span>
+                    <span class="lang-zh" style="display: none;">密碼</span>
+                </label>
+                <input type="password" id="password" name="password" required placeholder="">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                <i class="bi bi-box-arrow-in-right"></i>
+                <span class="lang-en">Sign In</span>
+                <span class="lang-zh" style="display: none;">登入</span>
+            </button>
+
+            <p style="text-align: center; margin-top: var(--space-lg); font-size: 0.85rem; color: var(--warm-gray);">
+                <span class="lang-en">Default: admin@treehole.app / admin123</span>
+                <span class="lang-zh" style="display: none;">預設帳號：admin@treehole.app / admin123</span>
+            </p>
+        </form>
+    </div>
+
+    <script>
+        // Language toggle - function already defined in head
+        // Initialize language preference on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedLang = localStorage.getItem('adminLang') || 'en';
+            switchAdminLang(savedLang);
+        });
+    </script>
+</body>
+</html>

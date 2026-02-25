@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '樹洞 Tree Hole | 匿名療癒故事平台' if lang == 'zh' else 'Tree Hole | Anonymous Wellbeing Stories' }}{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero" style ="position: relative;; overflow: hidden;">
+    <!-- Animated Clouds with Stories -->
+    <!-- <div class="clouds-container">
+        {% if stories %}
+            {% for story in stories[:5] %}
+            <a href="{{ url_for('story_detail', story_id=story.id, lang=lang) }}" 
+               class="cloud-story" 
+               data-emotion="{{ story.emotion or 'healing' }}" 
+               data-title="{{ story.title[:30] if story.title else 'Untitled' }}"
+               style="--cloud-delay: {{ loop.index * 4 }}s; --cloud-index: {{ loop.index }};">
+                <svg class="cloud-svg" viewBox='0 0 105 105' xmlns='http://www.w3.org/2000/svg'>
+                    <path class="cloud-path" d='M 25,60 a 20,20 1 0,0 0,40 h 50 a 20,20 1 0,0 0,-40 a 10,10 1 0,0 -15,-10 a 15,15 1 0,0 -35,10 z' />
+                    <text class="cloud-text" x="52.5" y="88" text-anchor="middle">{{ story.title[:15] if story.title else 'Story' }}</text>
+                </svg>
+            </a>
+            {% endfor %}
+        {% endif %}
+    </div> -->
+
+    <!-- <div class="hero-illustration"> -->
+        <!-- <div class ="tree-hollow" style="position: relative; display: flex; justify-content: center; align-items: center; max-width: 100vw; max-height: 100%; margin: 0 auto;  z-index: -1"> -->
+        <!-- <div class ="tree-hollow"> -->
+            <!-- <img src="{{ url_for('static', filename='img/bear_hello.gif') }}" style="width: 100vw; height: auto; object-fit: cover; position: absolute; z-index: -1;" loop=infinite /> -->
+            <!-- Circular cropped hero (matches SVG circle: viewBox 0 0 280 280, circle cx=140 cy=140 r=135) -->
+            <div class="hero-illustration" aria-hidden="true">
+                <div class="hero-bg-circle">
+                    <img id="heroBgCircle" src="{{ url_for('static', filename='img/bear_hello.gif') }}" alt="hero" />
+                </div>
+            </div>
+        <!-- </div> -->
+        <!-- <div class="tree-hollow"> -->
+            <!-- Tree Hollow SVG Illustration -->
+            <!-- <svg class="tree-hollow-svg" viewBox="0 0 280 280" fill="none" xmlns="http://www.w3.org/2000/svg"> -->
+                <!-- Sky gradient background -->
+                <!-- <defs>
+                    <radialGradient id="skyGradient" cx="50%" cy="30%" r="70%">
+                        <stop offset="0%" style="stop-color:#e8f4f0"/>
+                        <stop offset="100%" style="stop-color:#dce8e4"/>
+                    </radialGradient>
+                    <radialGradient id="hollowGradient" cx="50%" cy="40%" r="60%">
+                        <stop offset="0%" style="stop-color:#4a4a5a"/>
+                        <stop offset="100%" style="stop-color:#2a2a3a"/>
+                    </radialGradient>
+                </defs> -->
+
+                <!-- Circular frame -->
+                <!-- <circle cx="140" cy="140" r="135" fill="url(#skyGradient)" stroke="#d4ddd9" stroke-width="2"/> -->
+
+                <!-- Soft clouds -->
+                <!-- <ellipse cx="80" cy="60" rx="35" ry="18" fill="#ffffff" opacity="0.7"/>
+                <ellipse cx="65" cy="65" rx="25" ry="14" fill="#ffffff" opacity="0.6"/>
+                <ellipse cx="200" cy="80" rx="30" ry="15" fill="#ffffff" opacity="0.65"/>
+                <ellipse cx="180" cy="75" rx="20" ry="12" fill="#ffffff" opacity="0.5"/> -->
+
+                <!-- Tree trunk -->
+                <!-- <path d="M90 280 Q95 200, 70 140 Q60 100, 80 70 Q100 40, 140 35 Q180 40, 200 70 Q220 100, 210 140 Q185 200, 190 280 Z"
+                      fill="#6d5c4a" stroke="#5a4a3a" stroke-width="2"/> -->
+
+                <!-- Tree texture lines -->
+                <!-- <path d="M100 250 Q105 200, 95 160" stroke="#5a4a3a" stroke-width="1.5" fill="none" opacity="0.5"/>
+                <path d="M180 250 Q175 200, 185 160" stroke="#5a4a3a" stroke-width="1.5" fill="none" opacity="0.5"/> -->
+
+                <!-- Tree hollow (the "樹洞") -->
+                <!-- <ellipse cx="140" cy="150" rx="45" ry="55" fill="url(#hollowGradient)"/>
+                <ellipse cx="140" cy="145" rx="35" ry="42" fill="#1a1a2a" opacity="0.5"/> -->
+
+                <!-- Subtle glow from hollow -->
+                <!-- <ellipse cx="140" cy="148" rx="25" ry="30" fill="#3c3b80" opacity="0.2"/> -->
+
+                <!-- Small leaves -->
+                <!-- <ellipse cx="55" cy="110" rx="15" ry="8" fill="#4aaa76" transform="rotate(-30, 55, 110)"/>
+                <ellipse cx="225" cy="100" rx="12" ry="6" fill="#5cb89a" transform="rotate(25, 225, 100)"/>
+                <ellipse cx="45" cy="140" rx="10" ry="5" fill="#6bc49e" transform="rotate(-20, 45, 140)"/>
+                <ellipse cx="235" cy="135" rx="11" ry="6" fill="#4aaa76" transform="rotate(15, 235, 135)"/>
+            </svg>
+        </div> -->
+    <!-- </div> -->
+    <div class="hero-content">
+        <h1 class="hero-title">
+            {{ '每個故事都值得被聆聽' if lang == 'zh' else 'Every story deserves to be heard' }}
+        </h1>
+        <p class="hero-subtitle">
+            {{ '匿名分享你的故事，在這個安全的空間裡，讓心中的話語化為療癒的力量。' if lang == 'zh' else 'Share your story anonymously in this safe space. Let your words become a healing force.' }}
+        </p>
+
+        <div class="hero-actions">
+            <a href="{{ url_for('record', lang=lang) }}" class="btn btn-primary">
+                <i class="bi bi-mic-fill"></i>
+                {{ '分享我的故事' if lang == 'zh' else 'Share My Story' }}
+            </a>
+            <a href="{{ url_for('random_story', lang=lang) }}" class="btn btn-secondary">
+                <i class="bi bi-shuffle"></i>
+                {{ '隨機聆聽' if lang == 'zh' else 'Random Story' }}
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- Circular hero displayed by default (no transition script) -->
+
+<!-- Stories Section -->
+<section class="stories-section">
+    <div class="section-header">
+        <h2 class="section-title">
+            {{ '聆聽他人的故事' if lang == 'zh' else 'Listen to Stories' }}
+        </h2>
+        <span class="text-muted" style="font-size: 0.9rem;">
+            {% if stories %}
+                {{ stories|length }} {{ '個故事' if lang == 'zh' else 'stories' }}
+            {% endif %}
+        </span>
+    </div>
+
+    {% if stories %}
+    <div class="stories-grid">
+        {% for story in stories %}
+        <a href="{{ url_for('story_detail', story_id=story.id, lang=lang) }}"
+           class="story-card"
+           data-emotion="{{ story.emotion }}">
+
+            <span class="card-emotion emotion-{{ story.emotion }}">
+                {% if story.emotion == 'sadness' %}
+                    <i class="bi bi-droplet"></i>
+                {% elif story.emotion == 'anger' %}
+                    <i class="bi bi-lightning"></i>
+                {% elif story.emotion == 'anxiety' %}
+                    <i class="bi bi-wind"></i>
+                {% elif story.emotion == 'confusion' %}
+                    <i class="bi bi-question-circle"></i>
+                {% elif story.emotion == 'frustration' %}
+                    <i class="bi bi-cloud-rain"></i>
+                {% elif story.emotion == 'healing' %}
+                    <i class="bi bi-heart"></i>
+                {% endif %}
+                {{ emotions[story.emotion]['zh'] if lang == 'zh' else emotions[story.emotion]['en'] }}
+            </span>
+
+            <h3 class="card-title">{{ story.title or '無題' }}</h3>
+
+            <p class="card-summary">
+                {{ story.summary_zh if lang == 'zh' else story.summary_en }}
+            </p>
+
+            <div class="card-keywords">
+                {% set keywords = (story.keywords_zh if lang == 'zh' else story.keywords_en) or '' %}
+                {% for keyword in keywords.split(',')[:3] %}
+                    {% if keyword.strip() %}
+                    <span class="keyword-tag">{{ keyword.strip() }}</span>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <div class="card-footer">
+                <button class="play-btn" onclick="event.preventDefault();">
+                    <i class="bi bi-play-fill"></i>
+                </button>
+                <span class="card-duration">
+                    {% if story.duration %}
+                        {{ '%d:%02d' % (story.duration // 60, story.duration % 60) }}
+                    {% else %}
+                        --:--
+                    {% endif %}
+                </span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <nav class="pagination">
+        {% if page > 1 %}
+        <a href="{{ url_for('index', page=page-1, lang=lang) }}" class="page-btn">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% endif %}
+
+        {% for p in range(1, total_pages + 1) %}
+            {% if p == page %}
+            <span class="page-btn active">{{ p }}</span>
+            {% elif p <= 3 or p > total_pages - 2 or (p >= page - 1 and p <= page + 1) %}
+            <a href="{{ url_for('index', page=p, lang=lang) }}" class="page-btn">{{ p }}</a>
+            {% elif p == 4 and page > 4 %}
+            <span class="page-btn" style="border: none;">...</span>
+            {% endif %}
+        {% endfor %}
+
+        {% if page < total_pages %}
+        <a href="{{ url_for('index', page=page+1, lang=lang) }}" class="page-btn">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <!-- Empty State -->
+    <!-- <div class="empty-state">
+        <div class="empty-icon">
+            <i class="bi bi-cloud"></i>
+        </div>
+        <p class="empty-text">
+            {{ '還沒有故事，成為第一個分享者吧！' if lang == 'zh' else 'No stories yet. Be the first to share!' }}
+        </p>
+        <a href="{{ url_for('record', lang=lang) }}" class="btn btn-coral">
+            <i class="bi bi-mic-fill"></i>
+            {{ '開始錄音' if lang == 'zh' else 'Start Recording' }}
+        </a>
+    </div> -->
+    {% endif %}
+</section>
+{% endblock %}
