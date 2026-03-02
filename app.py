@@ -4,6 +4,7 @@ A mobile-first anonymous audio storytelling web platform
 """
 
 import os
+from dotenv import load_dotenv
 import uuid
 import json
 import time
@@ -17,6 +18,9 @@ from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
 from mutagen import File as MutagenFile
+
+# load .env file if present (SECRET_KEY, OPENAI_API_KEY, etc.)
+load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'tree-hole-secret-key-change-in-production')
@@ -451,7 +455,12 @@ def submit_text_story():
 def process_story(story_id):
     """Kick off background AI processing for a story."""
     import threading
-    from processor import process as ai_process, process_text as ai_process_text
+    # choose processing backend based on environment flag
+    if os.environ.get('USE_GEMINI'):
+        # from processor_gemini import process as ai_process, process_text as ai_process_text
+        from processor_gemini import process as ai_process, process_text as ai_process_text
+    else:
+        from processor import process as ai_process, process_text as ai_process_text
 
     def _background(task_id):
         conn = get_db()
@@ -500,6 +509,8 @@ def process_story(story_id):
                 UPDATE stories SET
                     status = ?,
                     title = ?,
+                    title_zh = ?,
+                    title_en = ?,
                     summary_zh = ?,
                     summary_en = ?,
                     transcript_original = ?,
@@ -513,6 +524,8 @@ def process_story(story_id):
             ''', (
                 status,
                     title,
+                outputs.get('title_zh'),
+                outputs.get('title_en'),
                 outputs.get('summary_zh'),
                 outputs.get('summary_en'),
                 outputs.get('transcript'),
@@ -661,6 +674,8 @@ def admin_story_edit(story_id):
 
     if request.method == 'POST':
         title = request.form.get('title')
+        title_zh = request.form.get('title_zh') or title
+        title_en = request.form.get('title_en') or title
         emotion = request.form.get('emotion')
         summary_zh = request.form.get('summary_zh')
         summary_en = request.form.get('summary_en')
@@ -670,13 +685,15 @@ def admin_story_edit(story_id):
         c.execute('''
             UPDATE stories SET
                 title = ?,
+                title_zh = ?,
+                title_en = ?,
                 emotion = ?,
                 summary_zh = ?,
                 summary_en = ?,
                 keywords_zh = ?,
                 keywords_en = ?
             WHERE id = ?
-        ''', (title, emotion, summary_zh, summary_en, keywords_zh, keywords_en, story_id))
+        ''', (title, title_zh, title_en, emotion, summary_zh, summary_en, keywords_zh, keywords_en, story_id))
 
         conn.commit()
         return redirect(url_for('admin_dashboard'))

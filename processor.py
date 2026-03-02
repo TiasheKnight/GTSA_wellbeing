@@ -7,15 +7,27 @@ from typing import Dict, Any
 # Use Flan-T5 Small - stable and efficient
 # Handles both English and Chinese reasonably well with good prompts
 # MODEL_NAME = "google/flan-t5-small"
-MODEL_NAME = "google/mt5-small"
+MODEL_NAME = "google/flan-t5-large"  # slightly larger for better quality, still manageable on CPU
 
 
 class FlanProcessor:
-    def __init__(self, model_name: str = MODEL_NAME):
+    def __init__(self, model_name: str = "google/flan-t5-large"):
+        # Force CPU since you said no GPU
+        # self.device = torch.device("cpu")
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+        print("Loading tokenizer...")
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+
+        print("Loading model (this may take a while)...")
+        self.model = AutoModelForSeq2SeqLM.from_pretrained(
+            model_name,
+            dtype=torch.float32,  # safest for CPU
+            low_cpu_mem_usage=True      # reduces RAM spike during load
+        )
+
         self.model.to(self.device)
+        self.model.eval()  # disable dropout for inference
         # You can tweak generation defaults here if needed, e.g.:
         # self.model.config.num_beams = 4
 
@@ -47,16 +59,8 @@ class FlanProcessor:
         Keep it simple and let the model answer in free text;
         we’ll just return the raw string to the caller.
         """
-        prompt = (
-            "You are a kind mental health assistant.\n\n"
-            "User text:\n"
-            f"{transcript}\n\n"
-            "Please do ALL of the following:\n"
-            "1) Briefly summarize how the user is feeling in English.\n"
-            "2) Briefly summarize how the user is feeling in Traditional Chinese.\n"
-            "3) Give a short, gentle coping suggestion in English.\n\n"
-            "Format your answer as plain text with clear line breaks, not JSON."
-        )
+        # Keep prompt short and explicit for better stability on mT5
+        prompt = f"Summarize the following text clearly:\n\n{transcript}"
         return prompt
 
 
@@ -66,22 +70,22 @@ class FlanProcessor:
     #     return prompt
 
     def process_transcript(self, transcript: str):
-        # Limit length to keep prompt manageable
-        transcript = transcript[:2000]
+        # CPU-friendly truncation
+        transcript = transcript[:1000]
 
         prompt = self._build_prompt(transcript)
-        inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=2048).to(self.device)
+        inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024).to(self.device)
 
-        outputs = self.model.generate(
-            **inputs,
-            max_length=256,
-            min_length=16,
-            # use a few beams for more robust decoding
-            num_beams=4,
-            early_stopping=True,
-            temperature=0.7,
-            do_sample=True,
-        )
+        # Use no grad and CPU-optimized sampling (no beams >1)
+        with torch.no_grad():
+            outputs = self.model.generate(
+                **inputs,
+                max_new_tokens=128,
+                do_sample=True,
+                temperature=0.7,
+                top_p=0.9,
+                num_beams=1,
+            )
 
         result = self.tokenizer.decode(outputs[0], skip_special_tokens=True).strip()
 
@@ -94,17 +98,17 @@ class FlanProcessor:
 
     def generate(self, prompt: str, max_length: int = 256) -> str:
         """Generate free-text from an arbitrary prompt."""
-        inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=2048).to(self.device)
+        inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1024).to(self.device)
 
-        outputs = self.model.generate(
-            **inputs,
-            max_length=max_length,
-            min_length=8,
-            num_beams=4,
-            early_stopping=True,
-            temperature=0.7,
-            do_sample=False,
-        )
+        with torch.no_grad():
+            outputs = self.model.generate(
+                **inputs,
+                max_new_tokens=max_length,
+                do_sample=True,
+                temperature=0.7,
+                top_p=0.9,
+                num_beams=1,
+            )
 
         result = self.tokenizer.decode(outputs[0], skip_special_tokens=True).strip()
         return result
@@ -180,47 +184,75 @@ def transcribe_audio(file_path: str) -> Dict[str, Any]:
         return {'transcript': f"Audio transcription failed: {str(e)}", 'language': 'en'}
 
 
-def summarize(text: str, lang: str) -> str:
-    if not text or len(text.strip()) == 0:
-        return "無法生成摘要" if lang == 'zh' else "Unable to generate summary"
+# def summarize(text: str, lang: str) -> str:
+#     if not text or len(text.strip()) == 0:
+#         return "無法生成摘要" if lang == 'zh' else "Unable to generate summary"
     
-    if lang == 'zh':
-        # Improved Chinese prompt for mT5
-        prompt = f"摘要這個故事，用繁體中文，2到3句話：\n\n{text}"
-    else:
-        # Simplified English prompt
-        prompt = f"Summarize this story in 2-3 sentences:\n\n{text}"
+#     if lang == 'zh':
+#         # Improved Chinese prompt for mT5
+#         # prompt = f"摘要這個故事，用繁體中文，2到3句話：\n\n{text}"
+#         prompt = f"Summarize this story in 2-3 sentences:\n\n{text}"
+#     else:
+#         # Simplified English prompt
+#         prompt = f"Summarize this story in 2-3 sentences:\n\n{text}"
     
-    result = flan_query(prompt, max_length=150)
-    # Clean up result
-    result = result.strip()
-    # Remove common prefixes that might be added
-    for prefix in ["摘要:", "Summary:", "摘要：", "Summary :", "The summary is:", "故事摘要:", "摘要", "Summary"]:
-        if result.startswith(prefix):
-            result = result[len(prefix):].strip()
+#     result = flan_query(prompt, max_length=150)
+#     # Clean up result
+#     result = result.strip()
+#     # Remove common prefixes that might be added
+#     for prefix in ["摘要:", "Summary:", "摘要：", "Summary :", "The summary is:", "故事摘要:", "摘要", "Summary"]:
+#         if result.startswith(prefix):
+#             result = result[len(prefix):].strip()
     
-    return result if result.strip() else ("無法生成摘要" if lang == 'zh' else "Unable to generate summary")
+#     return result if result.strip() else ("無法生成摘要" if lang == 'zh' else "Unable to generate summary")
 
+def summarize(text: str, lang: str) -> str:
+    if not text.strip():
+        return "無法生成摘要" if lang == 'zh' else "Unable to generate summary"
+
+    # Always generate in English
+    prompt = f"Summarize this story in 2-3 sentences:\n\n{text}"
+    summary_en = flan_query(prompt, max_length=150).strip()
+
+    # If Traditional Chinese requested, translate
+    if lang == 'zh':
+        return translate_to_traditional_chinese(summary_en)
+    return summary_en
+
+# def extract_keywords(text: str, lang: str) -> str:
+#     if not text or len(text.strip()) == 0:
+#         return "故事,關鍵詞" if lang == 'zh' else "story,keywords"
+    
+#     lang_label = '繁體中文' if lang == 'zh' else 'English'
+#     prompt = f"From the following text, extract exactly 3 keywords. Return ONLY the 3 keywords separated by commas, nothing else.\n\nText:\n{text}"
+#     result = flan_query(prompt, max_length=64)
+    
+#     # Clean up result
+#     result = result.strip()
+#     if not result or result.lower() in ['keywords:', '']:
+#         return "故事,關鍵詞" if lang == 'zh' else "story,keywords"
+    
+#     # Ensure we have keywords
+#     keywords = [k.strip() for k in result.split(',') if k.strip()]
+#     if not keywords:
+#         return "故事,關鍵詞" if lang == 'zh' else "story,keywords"
+    
+#     return ','.join(keywords[:3])
 
 def extract_keywords(text: str, lang: str) -> str:
-    if not text or len(text.strip()) == 0:
+    if not text.strip():
         return "故事,關鍵詞" if lang == 'zh' else "story,keywords"
-    
-    lang_label = '繁體中文' if lang == 'zh' else 'English'
-    prompt = f"From the following text, extract exactly 3 keywords in {lang_label}. Return ONLY the 3 keywords separated by commas, nothing else.\n\nText:\n{text}"
-    result = flan_query(prompt, max_length=64)
-    
-    # Clean up result
-    result = result.strip()
-    if not result or result.lower() in ['keywords:', '']:
-        return "故事,關鍵詞" if lang == 'zh' else "story,keywords"
-    
-    # Ensure we have keywords
-    keywords = [k.strip() for k in result.split(',') if k.strip()]
-    if not keywords:
-        return "故事,關鍵詞" if lang == 'zh' else "story,keywords"
-    
-    return ','.join(keywords[:3])
+
+    # Always generate English keywords
+    prompt = f"From the following text, extract exactly 3 keywords. Return ONLY the 3 keywords separated by commas, nothing else.\n\n{text}"
+    keywords_en = flan_query(prompt, max_length=64).strip()
+    keywords_en = ','.join([k.strip() for k in keywords_en.split(',')[:3]])
+
+    if lang == 'zh':
+        # Translate each keyword to Traditional Chinese
+        words = [translate_to_traditional_chinese(w) for w in keywords_en.split(',')]
+        return ','.join(words)
+    return keywords_en
 
 
 EMOTIONS = ['sadness', 'anger', 'anxiety', 'confusion', 'frustration', 'healing']
@@ -249,24 +281,30 @@ def classify_emotion(text: str) -> str:
     return 'healing'
 
 
-def generate_titles(text: str) -> Dict[str, str]:
-    if not text or len(text.strip()) == 0:
-        return {'title_en': 'Untitled', 'title_zh': '無題'}
+# def generate_titles(text: str) -> Dict[str, str]:
+#     if not text or len(text.strip()) == 0:
+#         return {'title_en': 'Untitled', 'title_zh': '無題'}
     
-    # Generate English title
-    prompt_en = f"Create a short title (3-7 words) for this story:\n\n{text}"
-    title_en = flan_query(prompt_en, max_length=32).strip()
+#     # Generate English title
+#     prompt_en = f"Create a short title (3-7 words) for this story:\n\n{text}"
+#     title_en = flan_query(prompt_en, max_length=32).strip()
     
-    # Generate Chinese title separately for better results
-    prompt_zh = f"為這個故事創建一個簡短的標題（3-7個字）：\n\n{text}"
-    title_zh = flan_query(prompt_zh, max_length=32).strip()
+#     # Generate Chinese title separately for better results
+#     prompt_zh = f"為這個故事創建一個簡短的標題（3-7個字）：\n\n{text}"
+#     title_zh = flan_query(prompt_zh, max_length=32).strip()
     
-    # Clean up titles
-    title_en = title_en or 'Untitled'
-    title_zh = title_zh or '無題'
+#     # Clean up titles
+#     title_en = title_en or 'Untitled'
+#     title_zh = title_zh or '無題'
     
-    return {'title_en': title_en, 'title_zh': title_zh}
+#     return {'title_en': title_en, 'title_zh': title_zh}
 
+def generate_titles(text: str) -> Dict[str, str]:
+    prompt = f"Create a short title (3-7 words) for this story:\n\n{text}"
+    title_en = flan_query(prompt, max_length=32).strip()
+    title_en = title_en or "Untitled"
+    title_zh = translate_to_traditional_chinese(title_en)
+    return {'title_en': title_en, 'title_zh': title_zh}
 
 def moderate_text(text: str) -> Dict[str, bool]:
     prompt = f"Does the following text contain personal identifiable information (PII)? Reply yes or no. Then on a new line, does it contain abuse or self-harm content? Reply yes or no.\n\n{text}"
@@ -276,16 +314,81 @@ def moderate_text(text: str) -> Dict[str, bool]:
     abuse = 'yes' in lines[1] if len(lines) >= 2 else False
     return {'pii': bool(pii), 'abuse': bool(abuse)}
 
+# from transformers import MarianMTModel, MarianTokenizer
+
+# # English -> Traditional Chinese
+# model_name_en2zh = "Helsinki-NLP/opus-mt-en-zh"
+# tokenizer_en2zh = MarianTokenizer.from_pretrained(model_name_en2zh)
+# model_en2zh = MarianMTModel.from_pretrained(model_name_en2zh)
+
+# def translate_to_traditional_chinese(text: str) -> str:
+#     inputs = tokenizer_en2zh([text], return_tensors="pt", truncation=True, max_length=512)
+#     outputs = model_en2zh.generate(**inputs, max_new_tokens=128)
+#     return tokenizer_en2zh.decode(outputs[0], skip_special_tokens=True)
+
+
+# # Traditional Chinese -> English
+# model_name_zh2en = "Helsinki-NLP/opus-mt-zh-en"
+# tokenizer_zh2en = MarianTokenizer.from_pretrained(model_name_zh2en)
+# model_zh2en = MarianMTModel.from_pretrained(model_name_zh2en)
+
+# def translate_to_english(text: str) -> str:
+#     inputs = tokenizer_zh2en([text], return_tensors="pt", truncation=True, max_length=512)
+#     outputs = model_zh2en.generate(**inputs, max_new_tokens=128)
+#     return tokenizer_zh2en.decode(outputs[0], skip_special_tokens=True)
+
+#___________________________
+#___________________________
+
+from deep_translator import GoogleTranslator
 
 def translate_to_traditional_chinese(text: str) -> str:
-    prompt = f"Translate the following text to Traditional Chinese, preserving meaning:\n\n{text}"
-    return flan_query(prompt)
-
+    return GoogleTranslator(source='en', target='zh-TW').translate(text)
 
 def translate_to_english(text: str) -> str:
-    prompt = f"Translate the following text to English, preserving meaning:\n\n{text}"
-    return flan_query(prompt)
+    return GoogleTranslator(source='zh-TW', target='en').translate(text)
 
+#___________________________
+#___________________________
+
+# def translate_keywords_to_traditional_chinese(keywords_en: str) -> str:
+#     words = [k.strip() for k in keywords_en.split(',') if k.strip()]
+#     translated = [GoogleTranslator(source='en', target='zh-TW').translate(w) for w in words]
+#     return ','.join(translated)
+
+# def translate_to_traditional_chinese(text: str) -> str:
+#     prompt = f"Translate the following text to Traditional Chinese, preserving meaning:\n\n{text}"
+#     return flan_query(prompt)
+
+
+# def translate_to_english(text: str) -> str:
+#     prompt = f"Translate the following text to English, preserving meaning:\n\n{text}"
+#     return flan_query(prompt)
+
+#___________________________
+#___________________________
+
+# from transformers import MarianMTModel, MarianTokenizer
+
+# # English -> Traditional Chinese
+# model_name = "Helsinki-NLP/opus-mt-en-zh"
+# tokenizer = MarianTokenizer.from_pretrained(model_name)
+# model = MarianMTModel.from_pretrained(model_name)
+
+# def translate_to_traditional_chinese(text: str) -> str:
+#     inputs = tokenizer([text], return_tensors="pt", truncation=True, max_length=512)
+#     outputs = model.generate(**inputs, max_new_tokens=128)
+#     return tokenizer.decode(outputs[0], skip_special_tokens=True)
+
+# # Chinese -> English
+# model_name_en = "Helsinki-NLP/opus-mt-zh-en"
+# tokenizer_en = MarianTokenizer.from_pretrained(model_name_en)
+# model_en = MarianMTModel.from_pretrained(model_name_en)
+
+# def translate_to_english(text: str) -> str:
+#     inputs = tokenizer_en([text], return_tensors="pt", truncation=True, max_length=512)
+#     outputs = model_en.generate(**inputs, max_new_tokens=128)
+#     return tokenizer_en.decode(outputs[0], skip_special_tokens=True)
 
 def process(file_path: str, recording_language: str) -> Dict[str, Any]:
     t = transcribe_audio(file_path)
@@ -327,43 +430,117 @@ def process(file_path: str, recording_language: str) -> Dict[str, Any]:
     }
 
 
+# def process_text(transcript: str, recording_language: str) -> Dict[str, Any]:
+#     lang = recording_language or 'en'
+
+#     moderation = moderate_text(transcript)
+
+#     if lang == 'zh':
+#         translation_zh = transcript
+#         translation_en = translate_to_english(transcript)
+#     else:
+#         translation_en = transcript
+#         translation_zh = translate_to_traditional_chinese(transcript)
+
+#     summary_zh = summarize(transcript, 'zh')
+#     summary_en = summarize(transcript, 'en')
+
+#     keywords_zh = extract_keywords(transcript, 'zh')
+#     keywords_en = extract_keywords(transcript, 'en')
+
+#     emotion = classify_emotion(transcript)
+
+#     titles = generate_titles(transcript)
+
+#     return {
+#         'transcript': transcript,
+#         'language': lang,
+#         'translation_zh': translation_zh,
+#         'translation_en': translation_en,
+#         'summary_zh': summary_zh,
+#         'summary_en': summary_en,
+#         'keywords_zh': keywords_zh,
+#         'keywords_en': keywords_en,
+#         'emotion': emotion,
+#         'moderation': moderation,
+#         'title_zh': titles.get('title_zh'),
+#         'title_en': titles.get('title_en')
+#     }
+
+# def process_text(transcript: str, recording_language: str) -> Dict[str, Any]:
+#     lang = recording_language or 'en'
+
+#     # Always translate Chinese to English first
+#     if lang == 'zh':
+#         translation_en = translate_to_english(transcript)
+#         translation_zh = transcript
+#     else:
+#         translation_en = transcript
+#         translation_zh = translate_to_traditional_chinese(transcript)
+
+#     # Perform all NLP tasks in English
+#     moderation = moderate_text(translation_en)
+#     summary_en = summarize(translation_en, 'en')
+#     keywords_en = extract_keywords(translation_en, 'en')
+#     emotion = classify_emotion(translation_en)
+#     titles = generate_titles(translation_en)
+
+#     # Translate English outputs to Traditional Chinese
+#     summary_zh = translate_to_traditional_chinese(summary_en)
+#     keywords_zh = translate_to_traditional_chinese(keywords_en)
+#     title_zh = translate_to_traditional_chinese(titles.get('title_en'))
+
+#     return {
+#         'transcript': transcript,
+#         'language': lang,
+#         'translation_en': translation_en,
+#         'translation_zh': translation_zh,
+#         'summary_en': summary_en,
+#         'summary_zh': summary_zh,
+#         'keywords_en': keywords_en,
+#         'keywords_zh': keywords_zh,
+#         'emotion': emotion,
+#         'moderation': moderation,
+#         'title_en': titles.get('title_en'),
+#         'title_zh': title_zh
+#     }
 def process_text(transcript: str, recording_language: str) -> Dict[str, Any]:
     lang = recording_language or 'en'
 
-    moderation = moderate_text(transcript)
-
+    # Always translate Chinese to English first for NLP processing
     if lang == 'zh':
-        translation_zh = transcript
         translation_en = translate_to_english(transcript)
+        translation_zh = transcript
     else:
         translation_en = transcript
         translation_zh = translate_to_traditional_chinese(transcript)
 
-    summary_zh = summarize(transcript, 'zh')
-    summary_en = summarize(transcript, 'en')
+    # Perform all NLP tasks in English
+    moderation = moderate_text(translation_en)
+    summary_en = summarize(translation_en, 'en')
+    keywords_en = extract_keywords(translation_en, 'en')
+    emotion = classify_emotion(translation_en)
+    titles = generate_titles(translation_en)
 
-    keywords_zh = extract_keywords(transcript, 'zh')
-    keywords_en = extract_keywords(transcript, 'en')
-
-    emotion = classify_emotion(transcript)
-
-    titles = generate_titles(transcript)
+    # Translate English outputs to Traditional Chinese
+    summary_zh = translate_to_traditional_chinese(summary_en)
+    keywords_zh = translate_to_traditional_chinese(keywords_en)
+    title_zh = translate_to_traditional_chinese(titles.get('title_en'))
 
     return {
         'transcript': transcript,
         'language': lang,
-        'translation_zh': translation_zh,
         'translation_en': translation_en,
-        'summary_zh': summary_zh,
+        'translation_zh': translation_zh,
         'summary_en': summary_en,
-        'keywords_zh': keywords_zh,
+        'summary_zh': summary_zh,
         'keywords_en': keywords_en,
+        'keywords_zh': keywords_zh,
         'emotion': emotion,
         'moderation': moderation,
-        'title_zh': titles.get('title_zh'),
-        'title_en': titles.get('title_en')
+        'title_en': titles.get('title_en'),
+        'title_zh': title_zh
     }
-
 
 def process_transcript(text: str) -> Dict[str, Any]:
     """Legacy function for backward compatibility with worker_api.py"""

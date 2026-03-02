@@ -12,11 +12,11 @@
             <a href="{{ url_for('story_detail', story_id=story.id, lang=lang) }}" 
                class="cloud-story" 
                data-emotion="{{ story.emotion or 'healing' }}" 
-               data-title="{{ story.title[:30] if story.title else 'Untitled' }}"
+               data-title="{{ ((story.title_zh if lang == 'zh' else story.title_en) or story.title)[:30] if ((story.title_zh if lang == 'zh' else story.title_en) or story.title) else 'Untitled' }}"
                style="--cloud-delay: {{ loop.index * 4 }}s; --cloud-index: {{ loop.index }};">
                 <svg class="cloud-svg" viewBox='0 0 105 105' xmlns='http://www.w3.org/2000/svg'>
                     <path class="cloud-path" d='M 25,60 a 20,20 1 0,0 0,40 h 50 a 20,20 1 0,0 0,-40 a 10,10 1 0,0 -15,-10 a 15,15 1 0,0 -35,10 z' />
-                    <text class="cloud-text" x="52.5" y="88" text-anchor="middle">{{ story.title[:15] if story.title else 'Story' }}</text>
+                    <text class="cloud-text" x="52.5" y="88" text-anchor="middle">{{ (((story.title_zh if lang == 'zh' else story.title_en) or story.title) or 'Story')[:15] }}</text>
                 </svg>
             </a>
             {% endfor %}
@@ -141,7 +141,7 @@
                 {{ emotions[story.emotion]['zh'] if lang == 'zh' else emotions[story.emotion]['en'] }}
             </span>
 
-            <h3 class="card-title">{{ story.title or '無題' }}</h3>
+            <h3 class="card-title">{{ ((story.title_zh if lang == 'zh' else story.title_en) or story.title) or ('無題' if lang == 'zh' else 'Untitled') }}</h3>
 
             <p class="card-summary">
                 {{ story.summary_zh if lang == 'zh' else story.summary_en }}
@@ -157,14 +157,16 @@
             </div>
 
             <div class="card-footer">
-                <button class="play-btn" onclick="event.preventDefault();">
-                    <i class="bi bi-play-fill"></i>
-                </button>
+                 {% if story.duration %}
+                    <button class="play-btn" onclick="event.preventDefault();">
+                        <i class="bi bi-play-fill"></i>
+                    </button>
+                {% endif %}
                 <span class="card-duration">
                     {% if story.duration %}
                         {{ '%d:%02d' % (story.duration // 60, story.duration % 60) }}
                     {% else %}
-                        --:--
+                        {{ 'No audio' if lang == 'en' else '無音訊' }}
                     {% endif %}
                 </span>
             </div>

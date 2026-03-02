@@ -262,8 +262,10 @@
                             </span>
                         </td>
                         <td>
-                            <strong>{{ story.title or 'Untitled' }}</strong>
-                            {% if story.summary_en %}
+                            <strong>{{ story.title_zh if story.title_zh else (story.title_en or story.title or 'Untitled') }}</strong>
+                            {% if story.summary_zh %}
+                            <br><small style="color: var(--warm-gray);">{{ story.summary_zh[:60] }}...</small>
+                            {% elif story.summary_en %}
                             <br><small style="color: var(--warm-gray);">{{ story.summary_en[:60] }}...</small>
                             {% endif %}
                         </td>

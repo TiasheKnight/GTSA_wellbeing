@@ -26,7 +26,6 @@ def seed_database():
             'keywords_zh': '希望,勇氣,療癒',
             'keywords_en': 'hope,courage,healing',
             'emotion': 'healing',
-            'duration': 187,
             'recording_language': 'zh'
         },
         {
@@ -41,7 +40,6 @@ def seed_database():
             'keywords_zh': '焦慮,突破,自信',
             'keywords_en': 'anxiety,breakthrough,confidence',
             'emotion': 'anxiety',
-            'duration': 243,
             'recording_language': 'en'
         },
         {
@@ -56,7 +54,6 @@ def seed_database():
             'keywords_zh': '孤獨,內省,平靜',
             'keywords_en': 'loneliness,introspection,peace',
             'emotion': 'sadness',
-            'duration': 156,
             'recording_language': 'zh'
         },
         {
@@ -71,7 +68,6 @@ def seed_database():
             'keywords_zh': '憤怒,原諒,自由',
             'keywords_en': 'anger,forgiveness,freedom',
             'emotion': 'anger',
-            'duration': 198,
             'recording_language': 'en'
         },
         {
@@ -86,7 +82,6 @@ def seed_database():
             'keywords_zh': '困惑,選擇,接納',
             'keywords_en': 'confusion,choice,acceptance',
             'emotion': 'confusion',
-            'duration': 134,
             'recording_language': 'zh'
         },
         {
@@ -101,7 +96,6 @@ def seed_database():
             'keywords_zh': '挫折,堅持,成長',
             'keywords_en': 'frustration,perseverance,growth',
             'emotion': 'frustration',
-            'duration': 267,
             'recording_language': 'en'
         }
     ]
@@ -113,16 +107,15 @@ def seed_database():
 
         c.execute('''
             INSERT INTO stories (
-                id, created_at, status, audio_url, duration, recording_language,
+                id, created_at, status, audio_url, recording_language,
                 title, title_zh, title_en, summary_zh, summary_en, transcript_original,
                 translation_zh, translation_en, keywords_zh, keywords_en,
                 emotion, moderation_flags, resonate_count
-            ) VALUES (?, ?, 'PUBLISHED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, 'PUBLISHED', ?, ?,  ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             story_id,
             created_at.isoformat(),
             '/static/audio/sample.webm',  # Placeholder
-            story['duration'],
             story['recording_language'],
             story['title'],
             story['title_zh'],

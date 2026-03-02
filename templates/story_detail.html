@@ -33,7 +33,7 @@
                 {{ emotions[story.emotion]['zh'] if lang == 'zh' else emotions[story.emotion]['en'] }}
             </span>
 
-            <h1 class="story-title">{{ story.title }}</h1>
+            <h1 class="story-title">{{ (story.title_zh if lang == 'zh' else story.title_en) or story.title or 'Untitled' }}</h1>
         </header>
 
         {% if audio_src %}

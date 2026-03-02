@@ -4,7 +4,7 @@ python-dotenv>=1.0.0
 werkzeug>=3.0.0
 mutagen>=1.46.0
 openai>=1.0.0
-transformers>=4.30.0
+transformers>=4.30.0 #pip install --upgrade transformers
 torch>=2.0.0
 fastapi>=0.95.0
 uvicorn>=0.22.0
@@ -13,3 +13,7 @@ packaging>=20.0
 openai-whisper
 sentencepiece>=0.2.1
 protobuf>=5.0.0
+google-genai>=0.2.0
+keybert>=0.8.0
+sacremoses
+opencc-python-reimplemented
