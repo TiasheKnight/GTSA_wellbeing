@@ -20,9 +20,9 @@
                 <input type="checkbox" id="consentAgree" required>
                 <label for="consentAgree">
                     {% if lang == 'zh' %}
-                    我已閱讀並同意：錄製並上傳我的音訊內容；讓 AI 處理我的音訊，包括轉錄、翻譯、摘要和情感標籤；在活動期間公開分享我的故事；我確認我的錄音不包含可辨識的個人資訊；我理解平台可能會移除不適當的內容；我同意我的資料最多保存一年。
+                    我已閱讀並同意：錄製並上傳我的音訊內容；在活動期間公開分享我的故事；我確認我的錄音不包含可辨識的個人資訊；我理解平台可能會移除不適當的內容；我同意我的資料最多保存一年。
                     {% else %}
-                    I have read and agree to: record and upload my audio content; allow AI processing of my audio, including transcription, translation, summary, and emotion tagging; public sharing of my story during the event; my recording contains no identifiable personal data; the platform may remove inappropriate content; my data may be stored for up to 1 year.
+                    I have read and agree to: record and upload my audio content; public sharing of my story during the event; my recording contains no identifiable personal data; the platform may remove inappropriate content; my data may be stored for up to 1 year.
                     {% endif %}
                 </label>
             </div>
@@ -45,9 +45,27 @@
             <div class="language-select">
                 <label>{{ '語言' if lang == 'zh' else 'Language' }}</label>
                 <select id="recordingLanguage">
+                    <option value="" selected disabled>{{ '請選擇語言' if lang == 'zh' else 'Please choose language' }}</option>
                     <option value="zh" {% if lang == 'zh' %}selected{% endif %}>繁體中文</option>
                     <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
                 </select>
+            </div>
+
+            <!-- Manual metadata fields -->
+            <div class="metadata-fields">
+                <div class="form-group">
+                    <label for="title" id="titleLabel">{{ '標題' if lang == 'zh' else 'Title' }}</label>
+                    <input type="text" id="title" class="form-control" placeholder="{{ '輸入標題' if lang == 'zh' else 'Enter title' }}">
+                </div>
+                <div class="form-group">
+                    <label for="emotion">{{ '情緒' if lang == 'zh' else 'Emotion' }}</label>
+                    <select id="emotion" class="form-control emotion-select">
+                        <option value="" selected disabled>{{ '請選擇情緒' if lang == 'zh' else 'Please choose emotion' }}</option>
+                        {% for key,value in emotions.items() %}
+                        <option value="{{ key }}" data-color="{{ value.color }}">{{ value.zh if lang == 'zh' else value.en }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
             </div>
 
             <!-- Input mode toggle -->
@@ -128,7 +146,7 @@
             {{ '正在處理你的故事...' if lang == 'zh' else 'Processing your story...' }}
         </p>
         <p class="processing-subtext">
-            {{ 'AI 正在轉錄、翻譯和分析你的故事' if lang == 'zh' else 'AI is transcribing, translating, and analyzing your story' }}
+            {{ '請稍待，正在處理您的故事...' if lang == 'zh' else 'Please wait while your story is processed...' }}
         </p>
     </div>
 </div>
@@ -148,6 +166,21 @@
 
     const recorderVisual = document.getElementById('recorderVisual');
     const recorderIcon = document.getElementById('recorderIcon');
+
+    // update title input placeholder when language toggled
+    const langSelect = document.getElementById('recordingLanguage');
+    const titleInput = document.getElementById('title');
+    const titleLabel = document.getElementById('titleLabel');
+    langSelect.addEventListener('change', () => {
+        const val = langSelect.value;
+        if (val === 'zh') {
+            titleLabel.textContent = '標題';
+            titleInput.placeholder = '輸入標題';
+        } else {
+            titleLabel.textContent = 'Title';
+            titleInput.placeholder = 'Enter title';
+        }
+    });
     const recorderTime = document.getElementById('recorderTime');
     const recorderStatus = document.getElementById('recorderStatus');
     const recorderActions = document.getElementById('recorderActions');
@@ -314,6 +347,41 @@
 
     // Submit recording or written story
     async function submitRecording() {
+        // Validate required metadata: title, language, emotion
+        const titleVal = (document.getElementById('title').value || '').trim();
+        const langVal = document.getElementById('recordingLanguage').value;
+        const emotionVal = document.getElementById('emotion').value;
+
+        if (!titleVal) {
+            if (typeof showMessageModal === 'function') {
+                showMessageModal(
+                    '{{ "請填寫標題" if lang == "zh" else "Please provide a title" }}',
+                    '{{ "請在提交前輸入標題。" if lang == "zh" else "Please enter a title before submitting." }}'
+                );
+            }
+            return;
+        }
+
+        if (!langVal) {
+            if (typeof showMessageModal === 'function') {
+                showMessageModal(
+                    '{{ "請選擇語言" if lang == "zh" else "Choose Language" }}',
+                    '{{ "請選擇錄音語言。" if lang == "zh" else "Please choose the recording language." }}'
+                );
+            }
+            return;
+        }
+
+        if (!emotionVal) {
+            if (typeof showMessageModal === 'function') {
+                showMessageModal(
+                    '{{ "請選擇情緒" if lang == "zh" else "Choose Emotion" }}',
+                    '{{ "請為你的故事選擇一個情緒標籤。" if lang == "zh" else "Please choose an emotion tag for your story." }}'
+                );
+            }
+            return;
+        }
+
         // Text mode: submit written story
         if (inputMode === 'text') {
             const storyText = (document.getElementById('storyText').value || '').trim();
@@ -339,7 +407,9 @@
                     body: JSON.stringify({
                         text: storyText,
                         language: document.getElementById('recordingLanguage').value,
-                        consent: true
+                        consent: true,
+                        title: document.getElementById('title').value,
+                        emotion: document.getElementById('emotion').value
                     })
                 });
 
@@ -394,6 +464,8 @@
         formData.append('consent', 'true');
         // Always send client-side duration for WebM files
         formData.append('duration', recordingDuration.toString());
+        formData.append('title', document.getElementById('title').value);
+        formData.append('emotion', document.getElementById('emotion').value);
 
         try {
             const response = await fetch('/submit', {

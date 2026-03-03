@@ -42,16 +42,21 @@
             <!-- Edit Form -->
             <form method="POST" class="content-section">
                 <div class="form-group">
-                    <label for="title">Title</label>
-                    <input type="text" id="title" name="title" value="{{ story.title or '' }}"
-                           placeholder="Enter story title">
+                    <label for="title_en">English Title</label>
+                    <input type="text" id="title_en" name="title_en" value="{{ story.title_en or '' }}"
+                           placeholder="Enter English title">
+                </div>
+                <div class="form-group">
+                    <label for="title_zh">Chinese Title</label>
+                    <input type="text" id="title_zh" name="title_zh" value="{{ story.title_zh or '' }}"
+                           placeholder="輸入中文標題">
                 </div>
 
                 <div class="form-group">
                     <label for="emotion">Emotion</label>
-                    <select id="emotion" name="emotion">
+                    <select id="emotion" name="emotion" class="form-control emotion-select">
                         {% for key, value in emotions.items() %}
-                        <option value="{{ key }}" {% if story.emotion == key %}selected{% endif %}>
+                        <option value="{{ key }}" data-color="{{ value.color }}" {% if story.emotion == key %}selected{% endif %}>
                             {{ value.en }} ({{ value.zh }})
                         </option>
                         {% endfor %}
@@ -59,27 +64,16 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="summary_zh">Summary (Chinese)</label>
-                    <textarea id="summary_zh" name="summary_zh" rows="3"
-                              placeholder="Chinese summary">{{ story.summary_zh or '' }}</textarea>
+                    <label for="transcript_original">Original Transcript</label>
+                    <textarea id="transcript_original" name="transcript_original" rows="4" class="form-control">{{ story.transcript_original or '' }}</textarea>
                 </div>
-
                 <div class="form-group">
-                    <label for="summary_en">Summary (English)</label>
-                    <textarea id="summary_en" name="summary_en" rows="3"
-                              placeholder="English summary">{{ story.summary_en or '' }}</textarea>
+                    <label for="translation_zh">Chinese Transcript</label>
+                    <textarea id="translation_zh" name="translation_zh" rows="4" class="form-control">{{ story.translation_zh or '' }}</textarea>
                 </div>
-
                 <div class="form-group">
-                    <label for="keywords_zh">Keywords (Chinese, comma-separated)</label>
-                    <input type="text" id="keywords_zh" name="keywords_zh"
-                           value="{{ story.keywords_zh or '' }}" placeholder="關鍵詞1, 關鍵詞2, 關鍵詞3">
-                </div>
-
-                <div class="form-group">
-                    <label for="keywords_en">Keywords (English, comma-separated)</label>
-                    <input type="text" id="keywords_en" name="keywords_en"
-                           value="{{ story.keywords_en or '' }}" placeholder="keyword1, keyword2, keyword3">
+                    <label for="translation_en">English Transcript</label>
+                    <textarea id="translation_en" name="translation_en" rows="4" class="form-control">{{ story.translation_en or '' }}</textarea>
                 </div>
 
                 <div style="display: flex; gap: var(--space-md); justify-content: flex-end; margin-top: var(--space-xl);">
@@ -110,5 +104,24 @@
             {% endif %}
         </div>
     </div>
+    <!-- Emotion dropdown colouring -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const sel = document.getElementById('emotion');
+            if (!sel) return;
+            function applyColor() {
+                const color = sel.selectedOptions[0]?.dataset.color;
+                if (color) {
+                    sel.style.backgroundColor = color;
+                    sel.style.color = '#000';
+                } else {
+                    sel.style.backgroundColor = '';
+                    sel.style.color = '';
+                }
+            }
+            sel.addEventListener('change', applyColor);
+            applyColor();
+        });
+    </script>
 </body>
 </html>

@@ -182,6 +182,13 @@
                     <span class="lang-zh" style="display: none;">已移除</span>
                 </div>
             </div>
+            <div class="stat-card">
+                <div class="stat-number">{{ status_counts.get('REVIEW', 0) }}</div>
+                <div class="stat-label">
+                    <span class="lang-en">Review</span>
+                    <span class="lang-zh" style="display: none;">審核中</span>
+                </div>
+            </div>
         </div>
 
         <!-- Filters -->
@@ -216,6 +223,11 @@
                 <span class="lang-en">Removed</span>
                 <span class="lang-zh" style="display: none;">已移除</span>
             </a>
+            <a href="{{ url_for('admin_dashboard', status='REVIEW') }}"
+               class="btn {% if status_filter == 'REVIEW' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <span class="lang-en">Review</span>
+                <span class="lang-zh" style="display: none;">審核中</span>
+            </a>            
         </div>
 
         <!-- Stories Table -->
@@ -228,12 +240,20 @@
                             <span class="lang-zh" style="display: none;">狀態</span>
                         </th>
                         <th>
-                            <span class="lang-en">Title</span>
-                            <span class="lang-zh" style="display: none;">標題</span>
+                            <span class="lang-en">Title (ZH)</span>
+                            <span class="lang-zh" style="display: none;">標題 (中)</span>
                         </th>
                         <th>
-                            <span class="lang-en">Emotion</span>
-                            <span class="lang-zh" style="display: none;">情緒</span>
+                            <span class="lang-en">Title (EN)</span>
+                            <span class="lang-zh" style="display: none;">標題 (英)</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Summary (ZH)</span>
+                            <span class="lang-zh" style="display: none;">摘要 (中)</span>
+                        </th>
+                        <th>
+                            <span class="lang-en">Summary (en)</span>
+                            <span class="lang-zh" style="display: none;">摘要 (英)</span>
                         </th>
                         <th>
                             <span class="lang-en">Language</span>
@@ -262,11 +282,31 @@
                             </span>
                         </td>
                         <td>
-                            <strong>{{ story.title_zh if story.title_zh else (story.title_en or story.title or 'Untitled') }}</strong>
-                            {% if story.summary_zh %}
-                            <br><small style="color: var(--warm-gray);">{{ story.summary_zh[:60] }}...</small>
-                            {% elif story.summary_en %}
-                            <br><small style="color: var(--warm-gray);">{{ story.summary_en[:60] }}...</small>
+                            {{ story.title_zh or '' }}
+                        </td>
+                        <td>
+                            {{ story.title_en or '' }}
+                        </td>
+                        <td>
+                            {% set snippet = story.transcript_original %}
+                            {% if request.args.get('lang','zh') == 'zh' %}
+                                {% set snippet = story.translation_zh or snippet %}
+                            {% else %}
+                                {% set snippet = story.translation_en or snippet %}
+                            {% endif %}
+                            {% if snippet %}
+                            <small style="color: var(--warm-gray);">{{ snippet[:60] }}...</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set snippet = story.transcript_original %}
+                            {% if request.args.get('lang','zh') == 'zh' %}
+                                {% set snippet = story.translation_en or snippet %}
+                            {% else %}
+                                {% set snippet = story.translation_zh or snippet %}
+                            {% endif %}
+                            {% if snippet %}
+                            <small style="color: var(--warm-gray);">{{ snippet[:60] }}...</small>
                             {% endif %}
                         </td>
                         <td>
@@ -332,7 +372,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="7" style="text-align: center; padding: var(--space-2xl); color: var(--warm-gray);">
+                        <td colspan="8" style="text-align: center; padding: var(--space-2xl); color: var(--warm-gray);">
                             No stories found
                         </td>
                     </tr>

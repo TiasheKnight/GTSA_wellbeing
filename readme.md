@@ -1,3 +1,5 @@
+**NOTE: AI processing has been disabled. Users now submit their own titles, emotions, and transcripts; summaries and keywords are no longer used.**
+
 How to run the local worker (install deps first):
 
 Run the FastAPI worker:
@@ -6,9 +8,13 @@ pip install -r requirements.txt
 # optionally add --extra-index-url or use torch-specific install for your platform
 ```
 
-Test the worker:
+Run:
 ```
 uvicorn worker_api:app --reload --port 8001
+#/ uvicorn main:app --no-access-log. OR. uvicorn.run("main:app", access_log=False)
+
+python app.py
+#/python -m flask
 ```
 
 Notes and next options:

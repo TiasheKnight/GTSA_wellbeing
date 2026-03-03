@@ -536,23 +536,7 @@ body.lang-en {
     line-height: 1.5;
 }
 
-.card-summary {
-    font-size: 0.9rem;
-    color: var(--warm-gray);
-    line-height: 1.7;
-    margin-bottom: var(--space-md);
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
 
-.card-keywords {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: var(--space-md);
-}
 
 .keyword-tag {
     padding: 4px 10px;
@@ -946,6 +930,10 @@ body.lang-en {
     position: relative;
     cursor: pointer;
     transition: all 0.3s ease;
+    /* ensure it stays centered inside the flex column container */
+    align-self: center;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 .recorder-visual::before {
@@ -996,6 +984,8 @@ body.lang-en {
     gap: var(--space-md);
     flex-wrap: wrap;
     justify-content: center;
+    /* make actions span full width so their appearance doesn't shift siblings */
+    width: 100%;
 }
 
 .language-select {
@@ -1019,6 +1009,23 @@ body.lang-en {
     color: var(--dark-gray);
     cursor: pointer;
     min-width: 200px;
+}
+
+/* Card transcript/snippet styling */
+.card-summary {
+    font-size: 0.9rem;
+    color: var(--warm-gray);
+    line-height: 1.4;
+    margin-bottom: var(--space-md);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Styling for nicer emotion selector */
+.emotion-select {
+    padding: 0.5rem;
+    border-radius: var(--radius-sm);
+    background: #f8f9fa;
 }
 
 /* Upload Alternative */

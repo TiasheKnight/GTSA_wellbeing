@@ -142,20 +142,10 @@
             </span>
 
             <h3 class="card-title">{{ ((story.title_zh if lang == 'zh' else story.title_en) or story.title) or ('無題' if lang == 'zh' else 'Untitled') }}</h3>
-
-            <p class="card-summary">
-                {{ story.summary_zh if lang == 'zh' else story.summary_en }}
-            </p>
-
-            <div class="card-keywords">
-                {% set keywords = (story.keywords_zh if lang == 'zh' else story.keywords_en) or '' %}
-                {% for keyword in keywords.split(',')[:3] %}
-                    {% if keyword.strip() %}
-                    <span class="keyword-tag">{{ keyword.strip() }}</span>
-                    {% endif %}
-                {% endfor %}
-            </div>
-
+            {% set snippet = (story.translation_zh if lang == 'zh' else story.translation_en) or story.transcript_original %}
+            {% if snippet %}
+            <p class="card-summary">{{ snippet[:80] }}...</p>
+            {% endif %}
             <div class="card-footer">
                  {% if story.duration %}
                     <button class="play-btn" onclick="event.preventDefault();">

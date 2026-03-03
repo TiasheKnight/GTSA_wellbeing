@@ -10,6 +10,9 @@
             <i class="bi bi-arrow-left"></i>
             {{ '返回' if lang == 'zh' else 'Back' }}
         </a>
+        <a href="{{ url_for('random_story', lang=lang) }}" class="btn btn-primary ms-2">
+            {{ '下一個' if lang == 'zh' else 'Next' }}
+        </a>
     </div>
 
     <!-- Single main container for story -->
@@ -67,29 +70,8 @@
             <audio id="audioPlayer" src="{{ audio_src }}" preload="metadata"></audio>
         {% endif %}
 
-        <!-- Story Content (summary, keywords, transcript, resonate) -->
+        <!-- Story Content (transcript, resonate) -->
         <div class="story-content">
-            <!-- Summary -->
-            <!-- <div class="content-section"> -->
-                <div class="content-label">{{ '故事摘要' if lang == 'zh' else 'Summary' }}</div>
-                <p class="content-text">
-                    {{ story.summary_zh if lang == 'zh' else story.summary_en }}
-                </p>
-            <!-- </div> -->
-
-            <!-- Keywords -->
-            <!-- <div class="content-section"> -->
-                <div class="content-label">{{ '關鍵詞' if lang == 'zh' else 'Keywords' }}</div>
-                <div class="keywords-list">
-                    {% set keywords = (story.keywords_zh if lang == 'zh' else story.keywords_en) or '' %}
-                    {% for keyword in keywords.split(',') %}
-                        {% if keyword.strip() %}
-                        <span class="keyword-pill">{{ keyword.strip() }}</span>
-                        {% endif %}
-                    {% endfor %}
-                </div>
-            <!-- </div> -->
-
             <!-- Transcript -->
             <!-- <div class="content-section"> -->
                 <div class="content-label">{{ '逐字稿' if lang == 'zh' else 'Transcript' }}</div>
@@ -102,10 +84,10 @@
                 </div>
 
                 <div id="transcript-zh" class="content-text" style="{% if lang == 'en' %}display: none;{% endif %}">
-                    {{ story.translation_zh or story.transcript_original }}
+                    {{ story.translation_zh or story.transcript_original or ('無逐字稿' if lang=='zh' else 'No transcript available') }}
                 </div>
                 <div id="transcript-en" class="content-text" style="{% if lang == 'zh' %}display: none;{% endif %}">
-                    {{ story.translation_en or story.transcript_original }}
+                    {{ story.translation_en or story.transcript_original or ('無逐字稿' if lang=='zh' else 'No transcript available') }}
                 </div>
             <!-- </div> -->
 

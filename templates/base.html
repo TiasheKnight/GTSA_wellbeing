@@ -58,7 +58,7 @@
                 {{ '分享故事' if lang == 'zh' else 'Share Story' }}
             </a>
         </div>
-        <p>{{ '樹洞 Tree Hole &copy; 2026 | 匿名療癒故事平台' if lang == 'zh' else 'Tree Hole &copy; 2026 | Anonymous Wellbeing Storytelling' }}</p>
+        <p>{{ '樹洞 Tree Hole @GTSA | 匿名療癒故事平台' if lang == 'zh' else 'Tree Hole &copy; 2026 | Anonymous Wellbeing Storytelling' }}</p>
     </footer>
 
     <!-- Bootstrap JS -->
@@ -75,6 +75,30 @@
         // Store language preference
         const currentLang = '{{ lang }}';
         localStorage.setItem('treeholeLang', currentLang);
+
+        // Colour emotion dropdowns based on selection
+        function updateEmotionColor(selectEl) {
+            if (!selectEl || !selectEl.selectedOptions) return;
+            const color = selectEl.selectedOptions[0].dataset.color;
+            if (color) {
+                selectEl.style.backgroundColor = color;
+                // ensure text remains readable on light backgrounds
+                selectEl.style.color = '#000';
+            } else {
+                selectEl.style.backgroundColor = '';
+                selectEl.style.color = '';
+            }
+        }
+
+        function initEmotionSelects() {
+            document.querySelectorAll('select.emotion-select').forEach(sel => {
+                sel.addEventListener('change', () => updateEmotionColor(sel));
+                // run once to set initial state
+                updateEmotionColor(sel);
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', initEmotionSelects);
 
         // Bootstrap message modal helper
         function showMessageModal(title, message) {

@@ -19,6 +19,9 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3
 from mutagen import File as MutagenFile
 
+# translation utilities (only used for titles and transcripts)
+from processor import translate_to_english, translate_to_traditional_chinese
+
 # load .env file if present (SECRET_KEY, OPENAI_API_KEY, etc.)
 load_dotenv()
 
@@ -269,7 +272,7 @@ def random_story():
 def record():
     """Recording consent and submission page"""
     lang = request.args.get('lang', 'zh')
-    return render_template('record.html', lang=lang)
+    return render_template('record.html', lang=lang, emotions=EMOTIONS)
 
 @app.route('/submit', methods=['POST', 'OPTIONS'])
 def submit_story():
@@ -356,17 +359,71 @@ def submit_story():
             return jsonify({'error': 'Audio too long (max 5 minutes)'}), 400
 
         # Get recording language
-        recording_language = request.form.get('language', 'zh')
+        recording_language = request.form.get('language', '')
         print(f"[SUBMIT] Recording language: {recording_language}")
 
-        # Store in database
+        # Collect manual metadata from form
+        title_input = (request.form.get('title') or '').strip() or None
+        emotion = (request.form.get('emotion') or '').strip() or None
+
+        print(f"[SUBMIT] Title: {title_input}, Emotion: {emotion}")
+
+        # Validate required fields (cleanup saved file on failure)
+        if not title_input:
+            try:
+                os.remove(filepath)
+            except Exception:
+                pass
+            print("[SUBMIT] ERROR: Title missing")
+            return jsonify({'error': 'Please provide a title'}), 400
+
+        if recording_language not in ('zh', 'en'):
+            try:
+                os.remove(filepath)
+            except Exception:
+                pass
+            print("[SUBMIT] ERROR: Invalid or missing language")
+            return jsonify({'error': 'Please choose a recording language'}), 400
+
+        if not emotion:
+            try:
+                os.remove(filepath)
+            except Exception:
+                pass
+            print("[SUBMIT] ERROR: Emotion not selected")
+            return jsonify({'error': 'Please choose an emotion'}), 400
+
+        # derive bilingual titles using translator helpers
+        title_zh = title_en = None
+        if title_input:
+            if recording_language == 'zh':
+                title_zh = title_input
+                title_en = translate_to_english(title_input)
+            else:
+                title_en = title_input
+                title_zh = translate_to_traditional_chinese(title_input)
+        title = title_input  # legacy column
+
+        # Store in database (status PROCESSING; transcripts will be filled later)
         conn = get_db()
         c = conn.cursor()
 
         c.execute('''
-            INSERT INTO stories (id, audio_url, recording_language, status, duration)
-            VALUES (?, ?, ?, 'PROCESSING', ?)
-        ''', (story_id, f'/static/audio/{filename}', recording_language, duration))
+            INSERT INTO stories (
+                id, audio_url, recording_language, status, duration,
+                title, title_zh, title_en, emotion
+            )
+            VALUES (?, ?, ?, 'PROCESSING', ?, ?, ?, ?, ?)
+        ''', (
+            story_id,
+            f'/static/audio/{filename}',
+            recording_language,
+            duration,
+            title,
+            title_zh,
+            title_en,
+            emotion,
+        ))
 
         # Store consent
         c.execute('''
@@ -377,11 +434,10 @@ def submit_story():
         conn.commit()
         conn.close()
 
-        print(f"[SUBMIT] Story {story_id} stored, triggering AI processing")
-        # Trigger AI processing (mock for now)
+        # kick off background transcription/translation for audio
         process_story(story_id)
 
-        print(f"[SUBMIT] SUCCESS: Story {story_id} submitted")
+        print(f"[SUBMIT] Story {story_id} stored, processing started")
         return jsonify({'success': True, 'story_id': story_id})
 
     except Exception as e:
@@ -418,7 +474,30 @@ def submit_text_story():
         # Generate unique ID
         story_id = str(uuid.uuid4())
 
-        # Store in database (no audio_url, no duration)
+        # Collect manual metadata
+        title_input = (data.get('title') or '').strip() or None
+        emotion = (data.get('emotion') or '').strip() or None
+
+        # bilingual translation of title
+        title_zh = title_en = None
+        if title_input:
+            if recording_language == 'zh':
+                title_zh = title_input
+                title_en = translate_to_english(title_input)
+            else:
+                title_en = title_input
+                title_zh = translate_to_traditional_chinese(title_input)
+        title = title_input
+
+        # automatically generate translated transcripts from text
+        if recording_language == 'zh':
+            translation_zh = text
+            translation_en = translate_to_english(text)
+        else:
+            translation_en = text
+            translation_zh = translate_to_traditional_chinese(text)
+
+        # Store in database (status PROCESSING so we can still send to background)
         conn = get_db()
         c = conn.cursor()
 
@@ -426,10 +505,21 @@ def submit_text_story():
             '''
             INSERT INTO stories (
                 id, status, audio_url, duration, recording_language,
-                transcript_original
-            ) VALUES (?, 'PROCESSING', NULL, NULL, ?, ?)
+                transcript_original, title, title_zh, title_en, emotion,
+                translation_zh, translation_en
+            ) VALUES (?, 'PUBLISHED', NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
             ''',
-            (story_id, recording_language, text),
+            (
+                story_id,
+                recording_language,
+                text,
+                title,
+                title_zh,
+                title_en,
+                emotion,
+                translation_zh,
+                translation_en,
+            ),
         )
 
         # Store consent
@@ -444,20 +534,17 @@ def submit_text_story():
         conn.commit()
         conn.close()
 
-        # Trigger AI processing (reuses process_story, which now supports text-only)
-        process_story(story_id)
-
+        # no AI processing
         return jsonify({'success': True, 'story_id': story_id})
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 def process_story(story_id):
-    """Kick off background AI processing for a story."""
+    """Run whisper/translation on a story in the background."""
     import threading
     # choose processing backend based on environment flag
     if os.environ.get('USE_GEMINI'):
-        # from processor_gemini import process as ai_process, process_text as ai_process_text
         from processor_gemini import process as ai_process, process_text as ai_process_text
     else:
         from processor import process as ai_process, process_text as ai_process_text
@@ -470,6 +557,8 @@ def process_story(story_id):
         if not story:
             conn.close()
             return
+        # sqlite3.Row doesn't support .get; convert to dict for convenience
+        story = dict(story)
 
         # mark processing
         c.execute('UPDATE stories SET status = ? WHERE id = ?', ('PROCESSING', task_id))
@@ -477,70 +566,77 @@ def process_story(story_id):
 
         try:
             outputs = None
-
-            # If we have an audio URL, use audio-based processing
             if story['audio_url']:
                 audio_rel = story['audio_url']
                 filename = os.path.basename(audio_rel)
                 file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                print(f"[PROCESS] task {task_id}: running processor on file {file_path}")
                 outputs = ai_process(file_path, story['recording_language'] or 'en')
+                print(f"[PROCESS] task {task_id}: raw outputs: {outputs}")
+                # if the processor returned a string instead of dict, try to parse
+                if isinstance(outputs, str):
+                    try:
+                        outputs = json.loads(outputs)
+                    except Exception:
+                        print(f"[PROCESS] task {task_id}: could not parse outputs string into dict")
+                        outputs = {}
             else:
-                # Text-only story: use the original transcript as input
                 transcript_text = story['transcript_original'] or ''
+                print(f"[PROCESS] task {task_id}: running processor on transcript (len={len(transcript_text)})")
                 outputs = ai_process_text(transcript_text, story['recording_language'] or 'en')
+                print(f"[PROCESS] task {task_id}: raw outputs: {outputs}")
+                if isinstance(outputs, str):
+                    try:
+                        outputs = json.loads(outputs)
+                    except Exception:
+                        print(f"[PROCESS] task {task_id}: could not parse outputs string into dict")
+                        outputs = {}
 
-            # Title generation: prefer both language variants from the worker
-            title_en = outputs.get('title_en')
-            title_zh = outputs.get('title_zh')
-            # Choose which title to store in the single `title` column based on language
-            resp_lang = outputs.get('language', story['recording_language'] or 'en')
-            if resp_lang == 'zh' and title_zh:
-                title = title_zh
-            else:
-                # fallback to English title if available
-                title = title_en or title_zh or 'Untitled'
+            # if title translations are missing, fill now
+            title = story.get('title') or ''
+            title_zh = story.get('title_zh')
+            title_en = story.get('title_en')
+            if not title_zh or not title_en:
+                try:
+                    if story['recording_language'] == 'zh':
+                        title_zh = title
+                        title_en = translate_to_english(title)
+                    else:
+                        title_en = title
+                        title_zh = translate_to_traditional_chinese(title)
+                except Exception as te:
+                    print(f"[PROCESS] task {task_id}: title translation error {type(te).__name__}: {te}")
+                    # leave whatever values we have (possibly empty)
+                    title_zh = title_zh or ''
+                    title_en = title_en or ''
 
-            # Decide publish vs review
-            moderation = outputs.get('moderation', {})
-            # Always publish immediately (no moderation review needed)
-            status = 'PUBLISHED'
-
+            # update transcript/translation and (re)translated title
             c.execute('''
                 UPDATE stories SET
                     status = ?,
-                    title = ?,
                     title_zh = ?,
                     title_en = ?,
-                    summary_zh = ?,
-                    summary_en = ?,
                     transcript_original = ?,
                     translation_zh = ?,
-                    translation_en = ?,
-                    keywords_zh = ?,
-                    keywords_en = ?,
-                    emotion = ?,
-                    moderation_flags = ?
+                    translation_en = ?
                 WHERE id = ?
             ''', (
-                status,
-                    title,
-                outputs.get('title_zh'),
-                outputs.get('title_en'),
-                outputs.get('summary_zh'),
-                outputs.get('summary_en'),
+                'PUBLISHED',
+                title_zh,
+                title_en,
                 outputs.get('transcript'),
                 outputs.get('translation_zh'),
                 outputs.get('translation_en'),
-                outputs.get('keywords_zh'),
-                outputs.get('keywords_en'),
-                outputs.get('emotion'),
-                json.dumps(outputs.get('moderation', {})),
                 task_id
             ))
             conn.commit()
 
         except Exception as e:
-            c.execute('UPDATE stories SET status = ?, title = ? WHERE id = ?', ('FAILED', f'Processing error: {str(e)}', task_id))
+            # log exception for debugging
+            print(f"[PROCESS] task {task_id}: EXCEPTION {type(e).__name__}: {e}")
+            import traceback
+            traceback.print_exc()
+            c.execute('UPDATE stories SET status = ? WHERE id = ?', ('FAILED', task_id))
             conn.commit()
         finally:
             conn.close()
@@ -673,14 +769,22 @@ def admin_story_edit(story_id):
     c = conn.cursor()
 
     if request.method == 'POST':
-        title = request.form.get('title')
-        title_zh = request.form.get('title_zh') or title
-        title_en = request.form.get('title_en') or title
+        # allow the admin to edit each language separately; fall back to translation
+        title_en = (request.form.get('title_en') or '').strip() or None
+        title_zh = (request.form.get('title_zh') or '').strip() or None
+        # if one side is missing, translate from the other
+        if title_en and not title_zh:
+            title_zh = translate_to_traditional_chinese(title_en)
+        if title_zh and not title_en:
+            title_en = translate_to_english(title_zh)
+        # legacy title column keep whichever exists
+        title = title_en or title_zh
+
         emotion = request.form.get('emotion')
-        summary_zh = request.form.get('summary_zh')
-        summary_en = request.form.get('summary_en')
-        keywords_zh = request.form.get('keywords_zh')
-        keywords_en = request.form.get('keywords_en')
+        # allow manual transcripts and translations
+        transcript_original = request.form.get('transcript_original')
+        translation_zh = request.form.get('translation_zh')
+        translation_en = request.form.get('translation_en')
 
         c.execute('''
             UPDATE stories SET
@@ -688,12 +792,13 @@ def admin_story_edit(story_id):
                 title_zh = ?,
                 title_en = ?,
                 emotion = ?,
-                summary_zh = ?,
-                summary_en = ?,
-                keywords_zh = ?,
-                keywords_en = ?
+                transcript_original = ?,
+                translation_zh = ?,
+                translation_en = ?
             WHERE id = ?
-        ''', (title, title_zh, title_en, emotion, summary_zh, summary_en, keywords_zh, keywords_en, story_id))
+        ''', (title, title_zh, title_en, emotion,
+              transcript_original, translation_zh, translation_en,
+              story_id))
 
         conn.commit()
         return redirect(url_for('admin_dashboard'))
